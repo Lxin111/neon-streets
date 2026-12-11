@@ -280,7 +280,8 @@ export class CombatFeel {
     this.fovKick = Math.min(this.fovKick, -1.6);
     this.hitStop = Math.max(this.hitStop, .035);
     this.flash('#ff2338', .14);
-    if (amount > 0) this.spawnSpark(this.camera.position.clone().add(new THREE.Vector3(0, 0, -1.2)), '#ff334d', 1.1);
+    // Do not spawn a hit spark here. This used to appear 1.2m in front of the
+    // camera, where its additive cross texture covered most of the screen.
   }
 
   parry(position) {

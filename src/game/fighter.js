@@ -187,7 +187,7 @@ function hulkSnapshot(){return null;}
 function makeHulkBoss(scene){
  let root;
  try{root=new THREE.Group();scene.add(root);
- const skin=texturedMat('#8d8377','skin',91,.68),light=texturedMat('#a2988b','skin',92,.62),shadow=mat('#3c332c',.86),shorts=texturedMat('#161d24','fabric',93,.9),hair=mat('#191817',.95),eye=new THREE.MeshStandardMaterial({color:'#2a0b0d',emissive:'#ff2638',emissiveIntensity:1.25,metalness:.2,roughness:.28}),crease=mat('#5c5147',.9),armor=texturedMat('#2f373e','metal',94,.42,.62),armorEdge=mat('#98a7b0',.26,.86),cable=mat('#141313',.68,.2);
+ const skin=texturedMat('#8d8377','skin',91,.68),light=texturedMat('#a2988b','skin',92,.62),shadow=mat('#3c332c',.86),shorts=texturedMat('#161d24','fabric',93,.9),hair=mat('#191817',.95),eye=new THREE.MeshStandardMaterial({color:'#2a0b0d',emissive:'#ff2638',emissiveIntensity:1.25,metalness:.2,roughness:.28}),crease=mat('#5c5147',.9),armor=texturedMat('#46525c','metal',94,.46,.55),armorEdge=mat('#aebac2',.26,.86),cable=mat('#141313',.68,.2);
  for(const material of [skin,light,shadow,shorts,hair,eye,crease,armor,armorEdge,cable]){material.side=THREE.DoubleSide;material.needsUpdate=true;}
  // Sculpted loft meshes: continuous changing cross-sections replace the old stack of primitive balls.
  const loft=(profile,material,segments=40)=>{const g=organicGeometry(profile,segments);g.computeBoundingBox();g.computeBoundingSphere();const m=new THREE.Mesh(g,material);m.castShadow=true;m.receiveShadow=true;m.frustumCulled=false;m.visible=true;return m;};
