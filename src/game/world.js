@@ -175,14 +175,39 @@ export async function createWorld(onProgress = () => {}) {
   renderer.setPixelRatio(Math.min(devicePixelRatio, matchMedia('(pointer: coarse)').matches ? 1.35 : 1.5));
   renderer.outputColorSpace=THREE.SRGBColorSpace;
   renderer.toneMapping=THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure=1.12;
+  renderer.toneMappingExposure=1.05;
   renderer.setSize(innerWidth, innerHeight);
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-  renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.15;
+  // A tiny neon "studio" is prefiltered into an environment map. It gives the
+  // wet road, the scanned character and the katana believable specular
+  // reflections instead of the flat look of unlit PBR materials.
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  const envScene = new THREE.Scene();
+  envScene.background = new THREE.Color('#02050a');
+  const addEnvPanel = (color, intensity, width, height, position, rotation) => {
+    const material = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide, toneMapped: false });
+    material.color.set(color).multiplyScalar(intensity);
+    const panel = new THREE.Mesh(new THREE.PlaneGeometry(width, height), material);
+    panel.position.set(...position);
+    if (rotation) panel.rotation.set(...rotation);
+    envScene.add(panel);
+  };
+  addEnvPanel('#14304f', .7, 80, 80, [0, 36, 0], [Math.PI / 2, 0, 0]);
+  addEnvPanel('#18d5ff', 2.4, 26, 12, [-18, 7, -10], [0, Math.PI / 2.6, 0]);
+  addEnvPanel('#ff2e94', 2.2, 22, 10, [18, 8, 8], [0, -Math.PI / 2.8, 0]);
+  addEnvPanel('#ff9d3c', 1.1, 14, 6, [0, 5, 24], [0, Math.PI, 0]);
+  addEnvPanel('#5b74c8', .5, 40, 8, [0, 4, -26], [0, 0, 0]);
+  const environmentTarget = pmrem.fromScene(envScene, .04);
+  scene.environment = environmentTarget.texture;
+  scene.environmentIntensity = .58;
+  for (const child of envScene.children) { child.geometry.dispose(); child.material.dispose(); }
+  pmrem.dispose();
   const hemisphere = new THREE.HemisphereLight('#8cb8d8','#101522',.72);scene.add(hemisphere);
   scene.add(new THREE.AmbientLight('#243a60',.28));
+  const moon = new THREE.DirectionalLight('#5d84c8', .3);
+  moon.position.set(18, 30, -22);
+  scene.add(moon);
   const sun = new THREE.DirectionalLight('#8dbdff',1.65);
   sun.position.set(-24, 38, 18); sun.castShadow = true;
   sun.shadow.mapSize.set(3072,3072);
@@ -195,13 +220,30 @@ export async function createWorld(onProgress = () => {}) {
   const cyanLight=new THREE.PointLight('#12cfff',38,42,2);cyanLight.position.set(-7,5,-9);city.add(cyanLight);
   const pinkLight=new THREE.PointLight('#ff319c',34,38,2);pinkLight.position.set(8,5,8);city.add(pinkLight);
   const violetLight=new THREE.PointLight('#9a58ff',30,34,2);violetLight.position.set(-10,4,12);city.add(violetLight);
-  const asphalt = detailedSurface('#343a3d','asphalt',11,.94,.02), sidewalk = detailedSurface('#777b77','concrete',12,.9,.02), lane = detailedSurface('#c2bda8','concrete',13,.82,.02);
+  const asphalt = detailedSurface('#2c3338','asphalt',11,.42,.16);asphalt.envMapIntensity=1.7;const sidewalk = detailedSurface('#6e716d','concrete',12,.7,.06);const lane = detailedSurface('#c2bda8','concrete',13,.82,.02);
   box(120, .35, 120, asphalt, 0, -.2, 0, city);
   box(18, .16, 110, asphalt, 0, -.015, 0, city); box(110, .16, 18, asphalt, 0, -.01, 0, city);
   box(4, .17, 110, sidewalk, -11, -.005, 0, city); box(4, .17, 110, sidewalk, 11, -.005, 0, city);
   box(110, .17, 4, sidewalk, 0, -.005, -11, city); box(110, .17, 4, sidewalk, 0, -.005, 11, city);
   for (let z = -48; z <= 48; z += 5) box(.12, .025, 2.1, lane, 0, .09, z, city);
   for (let x = -48; x <= 48; x += 5) box(2.1, .025, .12, lane, x, .09, 0, city);
+  // Puddles are simple meshes with clear-coat reflections: cheap, but they
+  // read as genuine wet asphalt under the neon instead of a flat dark plane.
+  const puddleMaterial = new THREE.MeshPhysicalMaterial({
+    color: '#050b12', roughness: .045, metalness: .72,
+    clearcoat: 1, clearcoatRoughness: .03, envMapIntensity: 2.6,
+    transparent: true, opacity: .86, depthWrite: false
+  });
+  const puddles = [[-3.4,-6.2,1.7,1.05,.4],[4.2,-3.1,1.25,.8,-.7],[-5.6,2.8,2.1,1.2,.2],[2.9,5.4,1.45,.9,1.1],[-1.8,8.2,1.8,.7,-.3],[7.9,-7.4,1.5,1.1,.9],[-8,7,1.3,.85,-.9],[.8,1.6,1.1,.6,.3]];
+  for (const [px, pz, sx, sz, rot] of puddles) {
+    const puddle = new THREE.Mesh(new THREE.CircleGeometry(1, 28), puddleMaterial);
+    puddle.rotation.x = -Math.PI / 2;
+    puddle.rotation.z = rot;
+    puddle.position.set(px, .082, pz);
+    puddle.scale.set(sx, sz, 1);
+    puddle.renderOrder = 1;
+    city.add(puddle);
+  }
   const crosswalk = detailedSurface('#c9c7bc','concrete',14,.78,.02);
   for (let i = -4; i <= 4; i++) {
     box(1.05, .035, 5, crosswalk, i * 1.55, .1, -8, city);
@@ -282,7 +324,7 @@ export async function createWorld(onProgress = () => {}) {
   await yieldToUI();
   const composer=new EffectComposer(renderer);
   composer.addPass(new RenderPass(scene,camera));
-  composer.addPass(new UnrealBloomPass(new THREE.Vector2(innerWidth,innerHeight),.58,.7,.8));
+  composer.addPass(new UnrealBloomPass(new THREE.Vector2(innerWidth,innerHeight),.46,.6,.86));
   composer.addPass(new OutputPass());
   onProgress(94, '正在合并街区模型并优化绘制批次…');
   await yieldToUI();

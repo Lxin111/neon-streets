@@ -1,6 +1,100 @@
 import * as THREE from 'three';
 
 const clamp01 = value => Math.max(0, Math.min(1, value));
+const TRAIL_SEGMENTS = 18;
+const TRAIL_BASE = new THREE.Vector3();
+const TRAIL_TIP = new THREE.Vector3();
+
+/**
+ * A ribbon that follows the actual blade transform each frame. Unlike a
+ * fixed crescent overlay, this produces a trail that matches the swing,
+ * shortens naturally and never blocks the whole screen.
+ */
+class BladeTrail {
+  constructor(feel, texture) {
+    this.camera = feel.camera;
+    this.maxAge = .115;
+    this.samples = [];
+    this.geometry = new THREE.BufferGeometry();
+    const positions = new Float32Array(TRAIL_SEGMENTS * 2 * 3);
+    const uvs = new Float32Array(TRAIL_SEGMENTS * 2 * 2);
+    const indices = [];
+    for (let i = 0; i < TRAIL_SEGMENTS - 1; i++) {
+      const a = i * 2;
+      indices.push(a, a + 2, a + 1, a + 1, a + 2, a + 3);
+    }
+    const positionAttribute = new THREE.BufferAttribute(positions, 3);
+    const uvAttribute = new THREE.BufferAttribute(uvs, 2);
+    positionAttribute.setUsage(THREE.DynamicDrawUsage);
+    uvAttribute.setUsage(THREE.DynamicDrawUsage);
+    this.geometry.setAttribute('position', positionAttribute);
+    this.geometry.setAttribute('uv', uvAttribute);
+    this.geometry.setIndex(indices);
+    this.material = new THREE.MeshBasicMaterial({
+      map: texture,
+      color: '#aefcff',
+      transparent: true,
+      opacity: .95,
+      blending: THREE.AdditiveBlending,
+      depthTest: false,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+      toneMapped: false
+    });
+    this.mesh = new THREE.Mesh(this.geometry, this.material);
+    this.mesh.frustumCulled = false;
+    this.mesh.renderOrder = 39;
+    this.mesh.visible = false;
+    this.camera.add(this.mesh);
+  }
+
+  setColor(color) {
+    this.material.color.set(color);
+  }
+
+  push(baseWorld, tipWorld) {
+    this.samples.unshift({
+      base: this.camera.worldToLocal(baseWorld.clone()),
+      tip: this.camera.worldToLocal(tipWorld.clone()),
+      age: 0
+    });
+    if (this.samples.length > TRAIL_SEGMENTS) this.samples.length = TRAIL_SEGMENTS;
+  }
+
+  update(dt) {
+    for (const sample of this.samples) sample.age += dt;
+    while (this.samples.length && this.samples[this.samples.length - 1].age > this.maxAge) {
+      this.samples.pop();
+    }
+    const count = this.samples.length;
+    if (count < 2) {
+      this.mesh.visible = false;
+      return;
+    }
+    this.mesh.visible = true;
+    const positions = this.geometry.attributes.position.array;
+    const uvs = this.geometry.attributes.uv.array;
+    for (let i = 0; i < count; i++) {
+      const sample = this.samples[i];
+      const positionIndex = i * 6;
+      positions[positionIndex] = sample.base.x;
+      positions[positionIndex + 1] = sample.base.y;
+      positions[positionIndex + 2] = sample.base.z;
+      positions[positionIndex + 3] = sample.tip.x;
+      positions[positionIndex + 4] = sample.tip.y;
+      positions[positionIndex + 5] = sample.tip.z;
+      const u = Math.max(0, 1 - sample.age / this.maxAge);
+      const uvIndex = i * 4;
+      uvs[uvIndex] = u;
+      uvs[uvIndex + 1] = 0;
+      uvs[uvIndex + 2] = u;
+      uvs[uvIndex + 3] = 1;
+    }
+    this.geometry.attributes.position.needsUpdate = true;
+    this.geometry.attributes.uv.needsUpdate = true;
+    this.geometry.setDrawRange(0, (count - 1) * 6);
+  }
+}
 
 /**
  * PC-first combat feedback layer:
@@ -24,15 +118,13 @@ export class CombatFeel {
     this.hitMarkerMax = .16;
     this.hitMarkerCrit = false;
 
-    this.trailLife = 0;
-    this.trailMax = .2;
-    this.trailDir = 1;
+    this.trailColor = '#8ff8ff';
 
     this.damageNumbers = [];
     this.sparks = [];
     this.sparkTexture = this.createSparkTexture();
     this.createDom();
-    this.createTrail();
+    this.ribbon = new BladeTrail(this, this.createTrailTexture());
   }
 
   setBaseFov(fov) {
@@ -95,41 +187,29 @@ export class CombatFeel {
     return texture;
   }
 
-  createTrail() {
-    this.trailGroup = new THREE.Group();
-    this.trailGroup.position.set(.5, -.26, -.8);
-    this.trailGroup.rotation.z = -.4;
-    this.trailGroup.visible = false;
-    this.camera.add(this.trailGroup);
-
-    this.trailMaterial = new THREE.MeshBasicMaterial({
-      color: '#8ff8ff',
-      transparent: true,
-      opacity: 0,
-      blending: THREE.AdditiveBlending,
-      depthTest: false,
-      depthWrite: false,
-      side: THREE.DoubleSide
-    });
-    this.trailGlowMaterial = new THREE.MeshBasicMaterial({
-      color: '#8ff8ff',
-      transparent: true,
-      opacity: 0,
-      blending: THREE.AdditiveBlending,
-      depthTest: false,
-      depthWrite: false,
-      side: THREE.DoubleSide
-    });
-
-    const trailGeometry = new THREE.RingGeometry(.3, .42, 40, 1, -.18, 1.5);
-    this.trailMesh = new THREE.Mesh(trailGeometry, this.trailMaterial);
-    this.trailMesh.renderOrder = 40;
-    this.trailGroup.add(this.trailMesh);
-
-    const glowGeometry = new THREE.RingGeometry(.27, .47, 40, 1, -.22, 1.58);
-    this.trailGlow = new THREE.Mesh(glowGeometry, this.trailGlowMaterial);
-    this.trailGlow.renderOrder = 39;
-    this.trailGroup.add(this.trailGlow);
+  createTrailTexture() {
+    const canvas = document.createElement('canvas');
+    canvas.width = 256;
+    canvas.height = 64;
+    const ctx = canvas.getContext('2d');
+    const alongTime = ctx.createLinearGradient(0, 0, 256, 0);
+    alongTime.addColorStop(0, 'rgba(255,255,255,0)');
+    alongTime.addColorStop(.24, 'rgba(255,255,255,.12)');
+    alongTime.addColorStop(.6, 'rgba(255,255,255,.62)');
+    alongTime.addColorStop(.9, 'rgba(255,255,255,1)');
+    alongTime.addColorStop(1, 'rgba(255,255,255,.86)');
+    ctx.fillStyle = alongTime;
+    ctx.fillRect(0, 0, 256, 64);
+    ctx.globalCompositeOperation = 'destination-in';
+    const alongBlade = ctx.createLinearGradient(0, 0, 0, 64);
+    alongBlade.addColorStop(0, 'rgba(255,255,255,1)');
+    alongBlade.addColorStop(.5, 'rgba(255,255,255,.82)');
+    alongBlade.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.fillStyle = alongBlade;
+    ctx.fillRect(0, 0, 256, 64);
+    const texture = new THREE.CanvasTexture(canvas);
+    texture.colorSpace = THREE.SRGBColorSpace;
+    return texture;
   }
 
   tick(raw) {
@@ -162,14 +242,9 @@ export class CombatFeel {
   }
 
   slash(color = '#8ff8ff', power = 1) {
-    const strength = Math.max(.5, Math.min(2.4, Number(power) || 1));
-    this.trailLife = this.trailMax = .12 + strength * .05;
-    this.trailDir *= -1;
-    this.trailMaterial.color.set(color);
-    this.trailGlowMaterial.color.set(color);
-    this.trailMesh.rotation.z = this.trailDir * -1.05;
-    this.trailGlow.rotation.z = this.trailMesh.rotation.z - .05;
-    this.trailGroup.visible = true;
+    this.trailColor = color || '#8ff8ff';
+    this.ribbon.setColor(this.trailColor);
+    this.slashPower = Math.max(.5, Math.min(2.4, Number(power) || 1));
   }
 
   hitMarker(crit = false) {
@@ -310,10 +385,25 @@ export class CombatFeel {
     spark.material.opacity = 1;
   }
 
+  updateBladeTrail(dt) {
+    const game = this.game;
+    const inner = game.fpWeaponInner;
+    const swinging = (game.attackTime > 0 || game.iaidoTime > 0) && game.activeWeapon !== 'ak';
+    if (swinging && inner && game.fpWeapon?.visible !== false) {
+      TRAIL_BASE.set(.43, -.58, -1.02);
+      TRAIL_TIP.set(.43, .56, -1.02);
+      inner.localToWorld(TRAIL_BASE);
+      inner.localToWorld(TRAIL_TIP);
+      this.ribbon.push(TRAIL_BASE, TRAIL_TIP);
+    }
+    this.ribbon.update(dt);
+  }
+
   update(dt, raw = dt) {
     this.trauma = Math.max(0, this.trauma - raw * 1.45);
     this.flashAlpha = Math.max(0, this.flashAlpha - raw * 3.4);
     this.damageVignette = Math.max(0, this.damageVignette - raw * 1.15);
+    this.updateBladeTrail(dt);
 
     if (this.flashEl) {
       this.flashEl.style.backgroundColor = this.flashColor;
@@ -341,20 +431,6 @@ export class CombatFeel {
       } else {
         this.hitMarkerEl.style.opacity = '0';
       }
-    }
-
-    if (this.trailLife > 0) {
-      this.trailLife = Math.max(0, this.trailLife - raw);
-      const progress = 1 - this.trailLife / this.trailMax;
-      const eased = 1 - Math.pow(1 - progress, 3);
-      const fade = Math.sin(Math.min(1, progress) * Math.PI);
-      this.trailMesh.rotation.z = this.trailDir * (-.85 + eased * 1.7);
-      this.trailGlow.rotation.z = this.trailMesh.rotation.z - .05;
-      this.trailMaterial.opacity = fade * .58;
-      this.trailGlowMaterial.opacity = fade * .16;
-      this.trailMesh.scale.setScalar(.96 + eased * .18);
-      this.trailGlow.scale.setScalar(.98 + eased * .22);
-      if (this.trailLife <= 0) this.trailGroup.visible = false;
     }
 
     for (let i = this.damageNumbers.length - 1; i >= 0; i--) {

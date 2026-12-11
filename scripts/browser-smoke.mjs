@@ -32,6 +32,9 @@ try {
   await page.evaluate(() => window.__NEON_STREETS_TEST__.game.attack());
   await page.waitForTimeout(90);
   await page.screenshot({ path: 'artifacts/desktop-attack.png' });
+  await page.evaluate(() => { const { game } = window.__NEON_STREETS_TEST__; game.spawnBladeWave(10, game.swordColor); });
+  await page.waitForTimeout(70);
+  await page.screenshot({ path: 'artifacts/desktop-blade-wave.png' });
   await page.locator('#saveBtn').click();
   await page.locator('#saveOverlay:not(.hidden)').waitFor({ state: 'visible' });
   await page.locator('#historyDistrictInput').fill('999');

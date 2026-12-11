@@ -7,17 +7,17 @@ const smooth = (a,b,x) => { const t=clamp01((x-a)/(b-a)); return t*t*(3-2*t); };
 export class EnvironmentSystem {
   constructor(scene,camera,hemi,sun) {
     this.scene=scene;this.camera=camera;this.hemi=hemi;this.sun=sun;
-    const savedTime=Number(localStorage.getItem('ns_world_time') ?? 17);
-    this.time=Number.isFinite(savedTime)?THREE.MathUtils.clamp(savedTime,0,23.75):17;
-    this.weather=localStorage.getItem('ns_world_weather') || 'clear';
-    if(!WEATHER.includes(this.weather))this.weather='clear';
-    this.rainCount=420;this.snowCount=260;
+    const savedTime=Number(localStorage.getItem('ns_world_time') ?? 21.4);
+    this.time=Number.isFinite(savedTime)?THREE.MathUtils.clamp(savedTime,0,23.75):21.4;
+    this.weather=localStorage.getItem('ns_world_weather') || 'rain';
+    if(!WEATHER.includes(this.weather))this.weather='rain';
+    this.rainCount=1500;this.snowCount=260;
     this.rainPositions=new Float32Array(this.rainCount*6);
     this.snowPositions=new Float32Array(this.snowCount*3);
     for(let i=0;i<this.rainCount;i++)this.resetRain(i,true);
     for(let i=0;i<this.snowCount;i++)this.resetSnow(i,true);
     const rainGeo=new THREE.BufferGeometry();rainGeo.setAttribute('position',new THREE.BufferAttribute(this.rainPositions,3));
-    this.rain=new THREE.LineSegments(rainGeo,new THREE.LineBasicMaterial({color:'#9bcfff',transparent:true,opacity:.52}));
+    this.rain=new THREE.LineSegments(rainGeo,new THREE.LineBasicMaterial({color:'#a9d4ff',transparent:true,opacity:.38}));
     this.rain.frustumCulled=false;this.rain.visible=false;scene.add(this.rain);
     const snowGeo=new THREE.BufferGeometry();snowGeo.setAttribute('position',new THREE.BufferAttribute(this.snowPositions,3));
     this.snow=new THREE.Points(snowGeo,new THREE.PointsMaterial({color:'#eaf7ff',size:.085,transparent:true,opacity:.9,sizeAttenuation:true}));
@@ -29,7 +29,7 @@ export class EnvironmentSystem {
   resetRain(i,initial=false){
     const x=(Math.random()-.5)*34,z=(Math.random()-.5)*34,y=initial?Math.random()*18:14+Math.random()*5;
     const n=i*6;this.rainPositions[n]=x;this.rainPositions[n+1]=y;this.rainPositions[n+2]=z;
-    this.rainPositions[n+3]=x-.12;this.rainPositions[n+4]=y-.72;this.rainPositions[n+5]=z;
+    this.rainPositions[n+3]=x-.2;this.rainPositions[n+4]=y-1.05;this.rainPositions[n+5]=z;
   }
   resetSnow(i,initial=false){
     const n=i*3;this.snowPositions[n]=(Math.random()-.5)*32;this.snowPositions[n+1]=initial?Math.random()*16:13+Math.random()*4;this.snowPositions[n+2]=(Math.random()-.5)*32;
@@ -47,19 +47,19 @@ export class EnvironmentSystem {
     this.scene.background.copy(sky);
     if(this.scene.fog){this.scene.fog.color.copy(sky);this.scene.fog.density=this.weather==='fog'?.027:this.weather==='rain'?.014:this.weather==='snow'?.011:.0065+(1-day)*.003;}
     this.hemi.color.copy(new THREE.Color('#a8c9e5').lerp(new THREE.Color('#e4d7c0'),day*.55));
-    this.hemi.groundColor.copy(ground);this.hemi.intensity=.22+day*.72;
+    this.hemi.groundColor.copy(ground);this.hemi.intensity=.34+day*.62;
     const angle=(h/24)*Math.PI*2-Math.PI/2;
     this.sun.position.set(Math.cos(angle)*34,Math.max(3,Math.sin(angle)*42),-18);
-    this.sun.intensity=.12+day*1.55;
+    this.sun.intensity=.1+day*1.55;
     this.sun.color.set(this.weather==='snow'?'#dcecff':this.weather==='rain'||this.weather==='fog'?'#a9bac9':twilight>.25?'#ffbd88':'#b8d8ff');
     this.sunVisual.visible=day>.04&&this.time>5&&this.time<20.2;this.sunDisc.material.color.set(twilight>.2?'#ffcf91':'#fff0b3');
     this.rain.visible=this.weather==='rain';this.snow.visible=this.weather==='snow';
-    this.rain.material.opacity=this.weather==='rain'?.58:0;
+    this.rain.material.opacity=this.weather==='rain'?.38:0;
   }
   update(dt,center){
     if(this.sunVisual.visible){const forward=new THREE.Vector3(0,0,-1).applyQuaternion(this.camera.quaternion).normalize();const up=new THREE.Vector3(0,1,0).applyQuaternion(this.camera.quaternion).normalize();const side=new THREE.Vector3().crossVectors(forward,up).normalize();const azimuth=Math.atan2(this.sun.position.x,-this.sun.position.z);this.sunVisual.position.copy(this.camera.position).addScaledVector(forward,62).addScaledVector(up,13).addScaledVector(side,Math.sin(azimuth)*5);this.sunVisual.quaternion.copy(this.camera.quaternion);}
     if(this.weather==='rain'){
-      for(let i=0;i<this.rainCount;i++){const n=i*6;this.rainPositions[n]+=dt*.7;this.rainPositions[n+1]-=dt*19;if(this.rainPositions[n+1]<0)this.resetRain(i);}
+      for(let i=0;i<this.rainCount;i++){const n=i*6;this.rainPositions[n]+=dt*1.1;this.rainPositions[n+1]-=dt*25;this.rainPositions[n+3]+=dt*1.1;this.rainPositions[n+4]-=dt*25;if(this.rainPositions[n+1]<0)this.resetRain(i);}
       this.rain.position.set(center?.x||0,0,center?.z||0);this.rain.geometry.attributes.position.needsUpdate=true;
     }else if(this.weather==='snow'){
       for(let i=0;i<this.snowCount;i++){const n=i*3;this.snowPositions[n]+=Math.sin(performance.now()*.0005+i)*dt*.22;this.snowPositions[n+1]-=dt*(.7+(i%7)*.12);if(this.snowPositions[n+1]<0)this.resetSnow(i);}
