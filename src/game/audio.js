@@ -73,6 +73,20 @@ export class GameAudio {
     } else if (kind === 'hit') {
       this.noise(.075, .11, 1500);
       this.tone(115, .1, 'square', .045, 48);
+    } else if (kind === 'crit') {
+      this.noise(.06, .1, 6800);
+      this.tone(1320, .1, 'square', .05, 320);
+      this.tone(760, .08, 'triangle', .04, 1900, .012);
+    } else if (kind === 'hurt') {
+      this.noise(.18, .15, 700);
+      this.tone(92, .2, 'sawtooth', .06, 42);
+    } else if (kind === 'parry') {
+      this.noise(.09, .16, 9000);
+      this.tone(1760, .22, 'triangle', .07, 880);
+      this.tone(2640, .16, 'sine', .035, 1320, .01);
+    } else if (kind === 'block') {
+      this.noise(.08, .1, 2600);
+      this.tone(240, .09, 'square', .04, 120);
     } else if (kind === 'dodge') {
       this.noise(.2, .075, 1900);
       this.tone(300, .18, 'sine', .045, 760);

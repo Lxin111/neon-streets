@@ -169,10 +169,10 @@ export async function createWorld(onProgress = () => {}) {
   const scene = new THREE.Scene();
   scene.background = new THREE.Color('#07111f');
   scene.fog = new THREE.FogExp2('#101d31', .009);
-  const camera = new THREE.PerspectiveCamera(62, innerWidth / innerHeight, .1, 240);
+  const camera = new THREE.PerspectiveCamera(72, innerWidth / innerHeight, .1, 240);
   camera.position.set(0, 5, 9);
   const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
-  renderer.setPixelRatio(Math.min(devicePixelRatio, matchMedia('(pointer: coarse)').matches ? 1.35 : 2));
+  renderer.setPixelRatio(Math.min(devicePixelRatio, matchMedia('(pointer: coarse)').matches ? 1.35 : 1.5));
   renderer.outputColorSpace=THREE.SRGBColorSpace;
   renderer.toneMapping=THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure=1.12;
@@ -292,7 +292,7 @@ export async function createWorld(onProgress = () => {}) {
     scene, camera, renderer, composer, city, buildingColliders, environment, pbrTextureKinds:Object.keys(pbrTextureSets),
     resize() {
       camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
-      renderer.setSize(innerWidth,innerHeight);const quality=localStorage.getItem('ns_quality')||'high';renderer.setPixelRatio(quality==='performance'?.85:quality==='balanced'?Math.min(devicePixelRatio,1.25):Math.min(devicePixelRatio,matchMedia('(pointer: coarse)').matches?1.35:2));renderer.shadowMap.enabled=quality!=='performance';composer.setSize(innerWidth,innerHeight);
+      renderer.setSize(innerWidth,innerHeight);const quality=localStorage.getItem('ns_quality')||'high';renderer.setPixelRatio(quality==='performance'?.85:quality==='balanced'?Math.min(devicePixelRatio,1.25):Math.min(devicePixelRatio,matchMedia('(pointer: coarse)').matches?1.35:1.5));renderer.shadowMap.enabled=quality!=='performance';composer.setSize(innerWidth,innerHeight);
     }
   };
 }
