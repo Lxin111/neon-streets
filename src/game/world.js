@@ -193,6 +193,59 @@ function addNeonSign(group, x, y, z, rotationY, text, color, width = 1.35, heigh
   group.add(holder);
   return holder;
 }
+function tiledClone(material, repeatX, repeatY) {
+  const cloned = material.clone();
+  for (const slot of ['map', 'normalMap', 'roughnessMap', 'bumpMap', 'metalnessMap']) {
+    const texture = material[slot];
+    if (!texture) continue;
+    const copy = texture.clone();
+    copy.wrapS = copy.wrapT = THREE.RepeatWrapping;
+    copy.repeat.set(repeatX, repeatY);
+    copy.needsUpdate = true;
+    cloned[slot] = copy;
+  }
+  return cloned;
+}
+const wetGlowCache = new Map();
+function wetGlowTexture(color) {
+  if (wetGlowCache.has(color)) return wetGlowCache.get(color);
+  const canvas = document.createElement('canvas');
+  canvas.width = 128; canvas.height = 256;
+  const ctx = canvas.getContext('2d');
+  const base = new THREE.Color(color);
+  const rgba = a => `rgba(${Math.round(base.r * 255)},${Math.round(base.g * 255)},${Math.round(base.b * 255)},${a})`;
+  const across = ctx.createLinearGradient(0, 0, 128, 0);
+  across.addColorStop(0, 'rgba(0,0,0,0)');
+  across.addColorStop(.3, rgba(.5));
+  across.addColorStop(.5, rgba(.9));
+  across.addColorStop(.7, rgba(.5));
+  across.addColorStop(1, 'rgba(0,0,0,0)');
+  ctx.fillStyle = across; ctx.fillRect(0, 0, 128, 256);
+  ctx.globalCompositeOperation = 'destination-in';
+  const along = ctx.createLinearGradient(0, 256, 0, 0);
+  along.addColorStop(0, 'rgba(255,255,255,.95)');
+  along.addColorStop(.35, 'rgba(255,255,255,.42)');
+  along.addColorStop(1, 'rgba(255,255,255,0)');
+  ctx.fillStyle = along; ctx.fillRect(0, 0, 128, 256);
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  wetGlowCache.set(color, texture);
+  return texture;
+}
+function addWetGlow(group, x, z, color, dirX, dirZ) {
+  const holder = new THREE.Group();
+  holder.position.set(x, .095, z);
+  holder.rotation.y = Math.atan2(-dirX, -dirZ);
+  const mesh = new THREE.Mesh(
+    new THREE.PlaneGeometry(1.5, 6.4),
+    new THREE.MeshBasicMaterial({ map: wetGlowTexture(color), transparent: true, opacity: .3, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false })
+  );
+  mesh.rotation.x = -Math.PI / 2;
+  mesh.position.z = -3.2;
+  mesh.renderOrder = 2;
+  holder.add(mesh);
+  group.add(holder);
+}
 function makeBuilding(group,x,z,w,d,h,color,seed){
   const wall=detailedSurface(color,seed%3===0?'brick':'concrete',seed,.86,.08),dark=detailedSurface('#101a25','metal',seed+31,.42,.72),trim=detailedSurface('#34485a','metal',seed+32,.34,.8);
   const neonColors=['#12dfff','#ff3f9b','#a66bff','#ffb84d'],neon=neonColors[seed%neonColors.length];
@@ -225,11 +278,23 @@ function makeBuilding(group,x,z,w,d,h,color,seed){
   for(let k=0;k<3;k++)box(.38,.55,.42,trim,x-w*.25+k*w*.25,h+.28,z,group);
   box(w+.18,.055,.14,glowMat('#182d3d',.25,.7,neon,.9),x,h+.13,z+d/2,group);
 }
+let lampGlowTexture=null;
+function getLampGlowTexture(){
+  if(lampGlowTexture)return lampGlowTexture;
+  const canvas=document.createElement('canvas');canvas.width=canvas.height=128;
+  const ctx=canvas.getContext('2d'),gradient=ctx.createRadialGradient(64,64,2,64,64,64);
+  gradient.addColorStop(0,'rgba(255,255,255,1)');gradient.addColorStop(.22,'rgba(255,255,255,.55)');gradient.addColorStop(.55,'rgba(255,255,255,.13)');gradient.addColorStop(1,'rgba(255,255,255,0)');
+  ctx.fillStyle=gradient;ctx.fillRect(0,0,128,128);
+  lampGlowTexture=new THREE.CanvasTexture(canvas);lampGlowTexture.colorSpace=THREE.SRGBColorSpace;
+  return lampGlowTexture;
+}
 function makeStreetLamp(group,x,z){
   const metal=detailedSurface('#182a35','metal',801,.32,.85),glow=new THREE.MeshStandardMaterial({color:'#b9f7ff',emissive:'#27dfff',emissiveIntensity:3.2});
   const pole=new THREE.Mesh(new THREE.CylinderGeometry(.055,.085,4.6,10),metal);
   pole.position.set(x,2.3,z);pole.castShadow=true;group.add(pole);
   box(.95,.09,.1,metal,x+.38,4.42,z,group);box(.42,.14,.3,glow,x+.76,4.3,z,group);
+  const halo=new THREE.Sprite(new THREE.SpriteMaterial({map:getLampGlowTexture(),color:'#5fdcff',transparent:true,opacity:.5,blending:THREE.AdditiveBlending,depthWrite:false}));
+  halo.position.set(x+.76,4.3,z);halo.scale.set(2.4,2.4,1);group.add(halo);
   const light=new THREE.PointLight('#42dfff',15,12,2);light.position.set(x+.76,4.05,z);group.add(light);
 }
 export async function createWorld(onProgress = () => {}) {
@@ -293,7 +358,12 @@ export async function createWorld(onProgress = () => {}) {
   const cyanLight=new THREE.PointLight('#12cfff',38,42,2);cyanLight.position.set(-7,5,-9);city.add(cyanLight);
   const pinkLight=new THREE.PointLight('#ff319c',34,38,2);pinkLight.position.set(8,5,8);city.add(pinkLight);
   const violetLight=new THREE.PointLight('#9a58ff',30,34,2);violetLight.position.set(-10,4,12);city.add(violetLight);
-  const asphalt = detailedSurface('#2c3338','asphalt',11,.42,.16);asphalt.envMapIntensity=1.7;const sidewalk = detailedSurface('#6e716d','concrete',12,.7,.06);const lane = detailedSurface('#c2bda8','concrete',13,.82,.02);
+  const asphaltBase = detailedSurface('#2c3338','asphalt',11,.42,.16);asphaltBase.envMapIntensity=1.7;
+  // Large slabs need a much denser texture repeat than a 7 m facade; without
+  // this the scanned asphalt normal map stretches into obvious soft blobs.
+  const asphalt = tiledClone(asphaltBase, 20, 20);
+  asphalt.envMapIntensity = 1.7;
+  const sidewalk = detailedSurface('#6e716d','concrete',12,.7,.06);const lane = detailedSurface('#c2bda8','concrete',13,.82,.02);
   box(120, .35, 120, asphalt, 0, -.2, 0, city);
   box(18, .16, 110, asphalt, 0, -.015, 0, city); box(110, .16, 18, asphalt, 0, -.01, 0, city);
   box(4, .17, 110, sidewalk, -11, -.005, 0, city); box(4, .17, 110, sidewalk, 11, -.005, 0, city);
@@ -360,6 +430,7 @@ export async function createWorld(onProgress = () => {}) {
       rotationY = b.z > 0 ? Math.PI : 0;
     }
     addNeonSign(city, signX, Math.min(b.h * .56, 3.1 + (i % 3) * 1.35), signZ, rotationY, text, color, 1.3, 2.6);
+    addWetGlow(city, signX, signZ, color, faceX ? -Math.sign(signX) : 0, faceX ? 0 : -Math.sign(signZ));
   }
   const trunk = detailedSurface('#59483a','bark',21,.96), leaves = detailedSurface('#435d4c','foliage',22,.94), bench = detailedSurface('#564b3e','wood',23,.88), bin = detailedSurface('#34484a','metal',24,.48,.58);
   for (const [x, z] of [[-13, -13], [13, -13], [-13, 13], [13, 13], [-29, 0], [29, 0], [0, 29], [0, -29]]) {

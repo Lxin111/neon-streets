@@ -30,6 +30,16 @@ export class EnvironmentSystem {
     this.snow.frustumCulled=false;this.snow.visible=false;scene.add(this.snow);
     const sunCanvas=document.createElement('canvas');sunCanvas.width=sunCanvas.height=256;const sunCtx=sunCanvas.getContext('2d');const sunGradient=sunCtx.createRadialGradient(128,128,18,128,128,126);sunGradient.addColorStop(0,'rgba(255,255,238,1)');sunGradient.addColorStop(.22,'rgba(255,226,145,.92)');sunGradient.addColorStop(.52,'rgba(255,174,70,.28)');sunGradient.addColorStop(1,'rgba(255,150,60,0)');sunCtx.fillStyle=sunGradient;sunCtx.fillRect(0,0,256,256);const sunTexture=new THREE.CanvasTexture(sunCanvas);sunTexture.colorSpace=THREE.SRGBColorSpace;
     this.sunVisual=new THREE.Group();this.sunDisc=new THREE.Mesh(new THREE.SphereGeometry(2.15,32,24),new THREE.MeshBasicMaterial({color:'#fff0b3',map:null}));this.sunGlow=new THREE.Sprite(new THREE.SpriteMaterial({map:sunTexture,color:'#ffd78b',transparent:true,opacity:.92,depthWrite:false,blending:THREE.AdditiveBlending}));this.sunGlow.scale.set(15,15,1);this.sunVisual.add(this.sunGlow,this.sunDisc);this.sunVisual.renderOrder=2;scene.add(this.sunVisual);
+    // A gradient sky dome replaces the flat clear color. At night it carries a
+    // faint star field and a cold horizon haze; in rain the stars fade out.
+    this.skyUniforms={topColor:{value:new THREE.Color('#03060d')},horizonColor:{value:new THREE.Color('#101d2d')},starStrength:{value:0}};
+    this.skyDome=new THREE.Mesh(new THREE.SphereGeometry(220,32,18),new THREE.ShaderMaterial({
+      side:THREE.BackSide,depthWrite:false,fog:false,
+      uniforms:this.skyUniforms,
+      vertexShader:'varying vec3 vWorldPosition;void main(){vWorldPosition=(modelMatrix*vec4(position,1.0)).xyz;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}',
+      fragmentShader:'varying vec3 vWorldPosition;uniform vec3 topColor;uniform vec3 horizonColor;uniform float starStrength;float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}void main(){vec3 dir=normalize(vWorldPosition);float h=clamp(dir.y*1.35+0.06,0.0,1.0);vec3 col=mix(horizonColor,topColor,pow(h,0.72));vec2 cell=floor(vec2(atan(dir.z,dir.x)*260.0,asin(clamp(dir.y,-1.0,1.0))*140.0));float star=step(0.9976,hash(cell))*smoothstep(0.15,0.45,h)*starStrength;col+=vec3(0.72,0.86,1.0)*star;gl_FragColor=vec4(col,1.0);}'
+    }));
+    this.skyDome.frustumCulled=false;this.skyDome.renderOrder=-10;scene.add(this.skyDome);
     this.apply();
   }
   resetRain(i,initial=false){
@@ -51,6 +61,9 @@ export class EnvironmentSystem {
     if(this.weather==='rain'){sky.multiplyScalar(.68);ground.multiplyScalar(.82);}
     if(this.weather==='snow'){sky.lerp(new THREE.Color('#a8c8dc'),.3);ground.lerp(new THREE.Color('#9eabb4'),.35);}
     this.scene.background.copy(sky);
+    this.skyUniforms.topColor.value.copy(sky).multiplyScalar(.32);
+    this.skyUniforms.horizonColor.value.copy(sky).lerp(new THREE.Color('#1c3a55'),.4).multiplyScalar(this.weather==='rain'?.9:1);
+    this.skyUniforms.starStrength.value=(1-day)*(this.weather==='clear'?.9:this.weather==='rain'?.18:.45);
     if(this.scene.fog){this.scene.fog.color.copy(sky);this.scene.fog.density=this.weather==='fog'?.027:this.weather==='rain'?.014:this.weather==='snow'?.011:.0065+(1-day)*.003;}
     this.hemi.color.copy(new THREE.Color('#a8c9e5').lerp(new THREE.Color('#e4d7c0'),day*.55));
     this.hemi.groundColor.copy(ground);this.hemi.intensity=.34+day*.62;
@@ -63,6 +76,7 @@ export class EnvironmentSystem {
     this.rain.material.opacity=this.weather==='rain'?.38:0;
   }
   update(dt,center){
+    this.camera.getWorldPosition(this.skyDome.position);
     if(this.sunVisual.visible){const forward=new THREE.Vector3(0,0,-1).applyQuaternion(this.camera.quaternion).normalize();const up=new THREE.Vector3(0,1,0).applyQuaternion(this.camera.quaternion).normalize();const side=new THREE.Vector3().crossVectors(forward,up).normalize();const azimuth=Math.atan2(this.sun.position.x,-this.sun.position.z);this.sunVisual.position.copy(this.camera.position).addScaledVector(forward,62).addScaledVector(up,13).addScaledVector(side,Math.sin(azimuth)*5);this.sunVisual.quaternion.copy(this.camera.quaternion);}
     if(this.weather==='rain'){
       for(let i=0;i<this.rainCount;i++){const n=i*6;this.rainPositions[n]+=dt*1.1;this.rainPositions[n+1]-=dt*25;this.rainPositions[n+3]+=dt*1.1;this.rainPositions[n+4]-=dt*25;if(this.rainPositions[n+1]<0)this.resetRain(i);}
@@ -72,5 +86,5 @@ export class EnvironmentSystem {
       this.snow.position.set(center?.x||0,0,center?.z||0);this.snow.geometry.attributes.position.needsUpdate=true;
     }
   }
-  dispose(){this.scene.remove(this.rain,this.snow,this.sunVisual);this.sunDisc.geometry.dispose();this.sunDisc.material.dispose();this.sunGlow.material.map?.dispose();this.sunGlow.material.dispose();this.rain.geometry.dispose();this.rain.material.dispose();this.snow.geometry.dispose();this.snow.material.dispose();}
+  dispose(){this.scene.remove(this.rain,this.snow,this.sunVisual,this.skyDome);this.sunDisc.geometry.dispose();this.sunDisc.material.dispose();this.sunGlow.material.map?.dispose();this.sunGlow.material.dispose();this.skyDome.geometry.dispose();this.skyDome.material.dispose();this.rain.geometry.dispose();this.rain.material.dispose();this.snow.geometry.dispose();this.snow.material.dispose();}
 }
