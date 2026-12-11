@@ -13,7 +13,7 @@ const TRAIL_TIP = new THREE.Vector3();
 class BladeTrail {
   constructor(feel, texture) {
     this.camera = feel.camera;
-    this.maxAge = .115;
+    this.maxAge = .095;
     this.samples = [];
     this.geometry = new THREE.BufferGeometry();
     const positions = new Float32Array(TRAIL_SEGMENTS * 2 * 3);
@@ -34,9 +34,9 @@ class BladeTrail {
       map: texture,
       color: '#aefcff',
       transparent: true,
-      opacity: .95,
+      opacity: .78,
       blending: THREE.AdditiveBlending,
-      depthTest: false,
+      depthTest: true,
       depthWrite: false,
       side: THREE.DoubleSide,
       toneMapped: false
@@ -390,6 +390,8 @@ export class CombatFeel {
     const inner = game.fpWeaponInner;
     const swinging = (game.attackTime > 0 || game.iaidoTime > 0) && game.activeWeapon !== 'ak';
     if (swinging && inner && game.fpWeapon?.visible !== false) {
+      game.camera.updateMatrixWorld();
+      inner.updateWorldMatrix(true, false);
       TRAIL_BASE.set(.43, -.58, -1.02);
       TRAIL_TIP.set(.43, .56, -1.02);
       inner.localToWorld(TRAIL_BASE);

@@ -11,6 +11,9 @@ export class EnvironmentSystem {
     this.time=Number.isFinite(savedTime)?THREE.MathUtils.clamp(savedTime,0,23.75):21.4;
     this.weather=localStorage.getItem('ns_world_weather') || 'rain';
     if(!WEATHER.includes(this.weather))this.weather='rain';
+    // One-time migration for players who still carry the old daytime/clear
+    // defaults in storage: move them to the new night-rain art direction.
+    if(localStorage.getItem('ns_look_rev')!=='2'){this.time=21.4;this.weather='rain';localStorage.setItem('ns_look_rev','2');localStorage.setItem('ns_world_time',String(this.time));localStorage.setItem('ns_world_weather',this.weather);}
     // Software rasterizers (CI smoke tests, machines without a GPU) cannot
     // afford thousands of transparency-sorted rain segments; keep the mood
     // but cut the fill cost so the first frame stays interactive.
