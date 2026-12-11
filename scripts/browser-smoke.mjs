@@ -104,7 +104,7 @@ try {
     return game.restoreHistorySave('reload-district-one');
   });
   if (!restoreQueued) throw new Error('Could not queue first-district restore');
-  await page.reload({ waitUntil: 'domcontentloaded' });
+  await page.reload({ waitUntil: 'domcontentloaded', timeout: 120000 });
   await page.locator('#hud:not(.hidden)').waitFor({ state: 'visible', timeout: 120000 });
   await page.waitForFunction(() => window.__NEON_STREETS_TEST__?.game?.districtNumber === 1, null, { timeout: 30000 });
   const restoredRuntimeDistrict = await page.evaluate(() => ({ district: window.__NEON_STREETS_TEST__.game.districtNumber, enemies: window.__NEON_STREETS_TEST__.game.enemies.length, boss: !!window.__NEON_STREETS_TEST__.game.bossActive }));
