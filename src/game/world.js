@@ -244,7 +244,7 @@ export async function createWorld(onProgress = () => {}) {
   const debugInfo = glContext.getExtension('WEBGL_debug_renderer_info');
   const gpuName = debugInfo ? String(glContext.getParameter(debugInfo.UNMASKED_RENDERER_WEBGL)) : '';
   const softwareRenderer = /swiftshader|llvmpipe|software/i.test(gpuName);
-  renderer.userData.softwareRenderer = softwareRenderer;
+  renderer.softwareRenderer = softwareRenderer;
   renderer.setPixelRatio(softwareRenderer ? Math.min(devicePixelRatio, .8) : Math.min(devicePixelRatio, matchMedia('(pointer: coarse)').matches ? 1.35 : 1.5));
   renderer.outputColorSpace=THREE.SRGBColorSpace;
   renderer.toneMapping=THREE.ACESFilmicToneMapping;
@@ -429,7 +429,7 @@ export async function createWorld(onProgress = () => {}) {
     scene, camera, renderer, composer, city, buildingColliders, environment, pbrTextureKinds:Object.keys(pbrTextureSets),
     resize() {
       camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
-      renderer.setSize(innerWidth,innerHeight);const quality=localStorage.getItem('ns_quality')||'high';const software=!!renderer.userData.softwareRenderer;renderer.setPixelRatio(software?Math.min(devicePixelRatio,.8):quality==='performance'?.85:quality==='balanced'?Math.min(devicePixelRatio,1.25):Math.min(devicePixelRatio,matchMedia('(pointer: coarse)').matches?1.35:1.5));renderer.shadowMap.enabled=!software&&quality!=='performance';composer.setSize(innerWidth,innerHeight);
+      renderer.setSize(innerWidth,innerHeight);const quality=localStorage.getItem('ns_quality')||'high';const software=!!renderer.softwareRenderer;renderer.setPixelRatio(software?Math.min(devicePixelRatio,.8):quality==='performance'?.85:quality==='balanced'?Math.min(devicePixelRatio,1.25):Math.min(devicePixelRatio,matchMedia('(pointer: coarse)').matches?1.35:1.5));renderer.shadowMap.enabled=!software&&quality!=='performance';composer.setSize(innerWidth,innerHeight);
     }
   };
 }
