@@ -61,12 +61,12 @@ export class EnvironmentSystem {
     if(this.weather==='rain'){sky.multiplyScalar(.68);ground.multiplyScalar(.82);}
     if(this.weather==='snow'){sky.lerp(new THREE.Color('#a8c8dc'),.3);ground.lerp(new THREE.Color('#9eabb4'),.35);}
     this.scene.background.copy(sky);
-    this.skyUniforms.topColor.value.copy(sky).multiplyScalar(.32);
-    this.skyUniforms.horizonColor.value.copy(sky).lerp(new THREE.Color('#1c3a55'),.4).multiplyScalar(this.weather==='rain'?.9:1);
+    this.skyUniforms.topColor.value.copy(sky).multiplyScalar(.44);
+    this.skyUniforms.horizonColor.value.copy(sky).lerp(new THREE.Color('#23465f'),.46).lerp(new THREE.Color('#3a2542'),(1-day)*.22).multiplyScalar(this.weather==='rain'?1.04:1);
     this.skyUniforms.starStrength.value=(1-day)*(this.weather==='clear'?.9:this.weather==='rain'?.18:.45);
     if(this.scene.fog){this.scene.fog.color.copy(sky);this.scene.fog.density=this.weather==='fog'?.027:this.weather==='rain'?.014:this.weather==='snow'?.011:.0065+(1-day)*.003;}
     this.hemi.color.copy(new THREE.Color('#a8c9e5').lerp(new THREE.Color('#e4d7c0'),day*.55));
-    this.hemi.groundColor.copy(ground);this.hemi.intensity=.34+day*.62;
+    this.hemi.groundColor.copy(ground);this.hemi.intensity=.55+day*.45;
     const angle=(h/24)*Math.PI*2-Math.PI/2;
     this.sun.position.set(Math.cos(angle)*34,Math.max(3,Math.sin(angle)*42),-18);
     this.sun.intensity=.1+day*1.55;

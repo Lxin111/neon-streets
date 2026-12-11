@@ -45,7 +45,7 @@ try {
     if (!enemy) return;
     const saved = enemy.model.root.position.clone();
     const p = game.player.root.position;
-    enemy.model.root.position.set(p.x + .5, 0, p.z - 4.2);
+    enemy.model.root.position.set(p.x + .42, 0, p.z - 3.05);
     enemy.model.root.rotation.y = 0;
     enemy.attack = 0;
     game.__reviewMove = game.moveEnemyToward;
@@ -205,9 +205,10 @@ try {
     if (elite) { game.damageEnemy(elite, 1); game.scene.remove(elite.model.root); game.enemies.pop(); }
     const weaponColors = [];
     game.activeWeapon = 'katana';
+    const impactPos = game.player.root.position.clone(); impactPos.z -= 3;
     for (const color of ['#ff354f','#ff8a28','#ffe45c','#4dff9a','#39e9ff','#bd70ff']) {
       game.swordColor = color;
-      game.hitImpact(game.player.root.position, color);
+      game.hitImpact(impactPos, color);
       weaponColors.push(color);
     }
     game.activeWeapon = original.activeWeapon; game.swordColor = original.swordColor;
@@ -215,6 +216,17 @@ try {
   });
   if (healthBarsAndImpacts.error || healthBarsAndImpacts.colors.join(',') !== '39e66b,ff9b2f,ff3548' || !healthBarsAndImpacts.label || !healthBarsAndImpacts.eliteHasText || new Set(healthBarsAndImpacts.weaponColors).size !== 6 || healthBarsAndImpacts.impactParticles < 6) throw new Error('Enemy health bar / colored hit effect check failed: ' + JSON.stringify(healthBarsAndImpacts));
   console.log('PASS: normal/elite health bars show numeric HP and transition green → orange → red; six katana colors produce distinct hit sparks');
+  // The hit-effect check above spawns sparks and damage numbers near the
+  // camera. Clear them so the boss review screenshot shows the boss, not a
+  // screen full of giant bokeh spheres.
+  await page.evaluate(() => {
+    const { game } = window.__NEON_STREETS_TEST__;
+    for (const particle of game.particles || []) game.scene.remove(particle.mesh);
+    game.particles.length = 0;
+    const numbers = game.feel?.damageNumbers || [];
+    for (const number of numbers) number.sprite?.parent?.remove(number.sprite);
+    numbers.length = 0;
+  });
   const hulkScale = await page.evaluate(() => {
     const { game, world } = window.__NEON_STREETS_TEST__;
     const start = game.enemies.length;

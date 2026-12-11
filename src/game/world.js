@@ -261,19 +261,26 @@ function makeBuilding(group,x,z,w,d,h,color,seed){
   // Facades are generated on all four sides. The old build only dressed the +Z
   // wall, so turning the camera exposed huge blank slabs; wrapping windows and
   // AC units around keeps every street angle believable.
-  const addFacade=(axis,dir,span)=>{
+  const addFacade=(axis,dir,span,street)=>{
     const count=Math.max(2,Math.floor(span/1.55));
-    for(let floor=0;floor<floors;floor++){
+    // Street-level bays are replaced by shopfronts below, so upper-floor panes
+    // start one storey higher on the two faces that look into the plaza.
+    for(let floor=street?1:0;floor<floors;floor++){
       const y=1.05+floor*2.25;if(y>h-.6)continue;
       for(let i=0;i<count;i++){
         const along=-span/2+.78+i*1.55;
-        const lit=((seed*13+(axis==='x'?4:0)+floor*7+i*3)%9)<6;
+        const lit=((seed*13+(axis==='x'?4:0)+floor*7+i*3)%9)<7;
         const pane=lit
-          ? glowMat('#1b3c50',.16,.65,(i+floor+(axis==='x'?1:0))%4===0?'#ff8b45':neon,.45+((i+seed)%3)*.16)
+          ? glowMat(lit&&(i+seed)%3===0?'#2b3540':'#1b3c50',.16,.65,(i+floor+(axis==='x'?1:0))%4===0?'#ff8b45':neon,.55+((i+seed)%4)*.25)
           : mat('#101a27',.16,.65);
         if(axis==='z'){
           const px=x+along,pz=z+dir*(d/2+.055);
           box(.72,1.12,.075,pane,px,y,pz,group);
+          // Mullions and a transom turn the old flat glowing rectangles into
+          // readable windows; an occasional dark curtain adds interior depth.
+          box(.026,1.12,.085,dark,px,y,z+dir*(d/2+.008),group);
+          box(.72,.024,.085,dark,px,y+.16,z+dir*(d/2+.008),group);
+          if((i+floor)%5===0)box(.22,1.12,.088,dark,px-.21,y,z+dir*(d/2+.01),group);
           box(.78,.07,.1,dark,px,y-.6,z+dir*(d/2+.09),group);
           if(i%2===0)box(.035,1.16,.085,trim,px+.39,y,z+dir*(d/2+.1),group);
           if(floor%2===1&&i%2===0){
@@ -285,6 +292,9 @@ function makeBuilding(group,x,z,w,d,h,color,seed){
         }else{
           const pz=z+along,px=x+dir*(w/2+.055);
           box(.075,1.12,.72,pane,px,y,pz,group);
+          box(.085,1.12,.026,dark,x+dir*(w/2+.008),y,pz,group);
+          box(.085,.024,.72,dark,x+dir*(w/2+.008),y+.16,pz,group);
+          if((i+floor)%5===0)box(.088,1.12,.22,dark,x+dir*(w/2+.01),y,pz-.21,group);
           box(.1,.07,.78,dark,x+dir*(w/2+.09),y-.6,pz,group);
           if(i%2===0)box(.085,1.16,.035,trim,x+dir*(w/2+.1),y,pz+.39,group);
           if(floor%2===1&&i%2===0){
@@ -302,8 +312,53 @@ function makeBuilding(group,x,z,w,d,h,color,seed){
       }
     }
   };
-  for(const dir of [-1,1])addFacade('z',dir,w);
-  for(const dir of [-1,1])addFacade('x',dir,d);
+  for(const dir of [-1,1])addFacade('z',dir,w,dir===(z>0?-1:1));
+  for(const dir of [-1,1])addFacade('x',dir,d,dir===(x>0?-1:1));
+  // A continuous run of lit shopfront glazing, awnings and sign bands at eye
+  // level is what sells a night street. Upper floors alone read as an office
+  // block from the sidewalk.
+  const shopPanes=[glowMat('#2c2013',.28,.22,'#ffb45e',1.05),glowMat('#122229',.22,.3,'#66e2ff',.95),glowMat('#26141f',.26,.24,'#ff6fae',1)];
+  const shopCores=[glowMat('#4a3218',.18,.18,'#ffe0ad',1.55),glowMat('#1d3c48',.16,.24,'#b8f4ff',1.4),glowMat('#421c31',.18,.2,'#ffc2df',1.45)];
+  const shopAwning=mat('#161d23',.92,.02),shopTrim=mat('#2a343c',.5,.55);
+  const addStorefront=(axis,dir)=>{
+    const span=axis==='z'?w:d,bays=Math.max(2,Math.floor(span/2.3)),usable=span-.9,bayW=usable/bays;
+    const faceZ=z+dir*(d/2),faceX=x+dir*(w/2);
+    const tone=seed%shopPanes.length;
+    for(let bay=0;bay<bays;bay++){
+      const along=-usable/2+(bay+.5)*bayW;
+      if(axis==='z'){
+        const px=x+along,out=faceZ+dir*.06;
+        box(bayW-.13,1.95,.05,shopPanes[tone],px,1.44,out,group);
+        box(bayW-.46,1.02,.025,shopCores[tone],px,1.25,out+dir*.012,group);
+        box(.06,2.02,.08,shopTrim,px-bayW/2+.035,1.44,out+dir*.01,group);
+        box(bayW-.06,.07,.08,shopTrim,px,2.43,out+dir*.01,group);
+        box(bayW-.06,.12,.08,shopTrim,px,.42,out+dir*.01,group);
+        if(bay===bays-1){box(.07,1.78,.03,shopTrim,px+.22,1.34,out+dir*.015,group);box(.05,.3,.035,shopCores[tone],px+.15,1.26,out+dir*.02,group);}
+      }else{
+        const pz=z+along,out=faceX+dir*.06;
+        box(.05,1.95,bayW-.13,shopPanes[tone],out,1.44,pz,group);
+        box(.025,1.02,bayW-.46,shopCores[tone],out+dir*.012,1.25,pz,group);
+        box(.08,2.02,.06,shopTrim,out+dir*.01,1.44,pz-bayW/2+.035,group);
+        box(.08,.07,bayW-.06,shopTrim,out+dir*.01,2.43,pz,group);
+        box(.08,.12,bayW-.06,shopTrim,out+dir*.01,.42,pz,group);
+        if(bay===bays-1){box(.03,1.78,.07,shopTrim,out+dir*.015,1.34,pz+.22,group);box(.035,.3,.05,shopCores[tone],out+dir*.02,1.26,pz+.15,group);}
+      }
+    }
+    // Projecting awning with an under-lit edge, then a horizontal sign band.
+    if(axis==='z'){
+      box(span*.93,.1,.9,shopAwning,x,2.62,faceZ+dir*.44,group);
+      box(span*.88,.025,.05,shopCores[tone],x,2.55,faceZ+dir*.86,group);
+      box(span*.62,.3,.07,shopTrim,x,2.95,faceZ+dir*.05,group);
+      box(span*.56,.2,.02,shopCores[tone],x,2.95,faceZ+dir*.09,group);
+    }else{
+      box(.9,.1,span*.93,shopAwning,faceX+dir*.44,2.62,z,group);
+      box(.05,.025,span*.88,shopCores[tone],faceX+dir*.86,2.55,z,group);
+      box(.07,.3,span*.62,shopTrim,faceX+dir*.05,2.95,z,group);
+      box(.02,.2,span*.56,shopCores[tone],faceX+dir*.09,2.95,z,group);
+    }
+  };
+  addStorefront('z',z>0?-1:1);
+  addStorefront('x',x>0?-1:1);
   for(let floor=0;floor<floors;floor++){
     const y=1.05+floor*2.25;if(y>h-.6)continue;
     box(w+.08,.075,d+.08,trim,x,y+.68,z,group);
@@ -343,6 +398,34 @@ function getLampGlowTexture(){
   lampGlowTexture=new THREE.CanvasTexture(canvas);lampGlowTexture.colorSpace=THREE.SRGBColorSpace;
   return lampGlowTexture;
 }
+function makeParkedCar(group,x,z,rotY,color,seed=1){
+  const car=new THREE.Group();car.position.set(x,0,z);car.rotation.y=rotY;group.add(car);
+  const body=detailedSurface(color,'metal',700+seed,.34,.62);
+  const glass=new THREE.MeshStandardMaterial({color:'#09131c',metalness:.82,roughness:.08,transparent:true,opacity:.86});
+  const tire=mat('#080a0c',.92,.02),rim=mat('#8d9ca4',.3,.92),plate=mat('#c9c4b2',.5,.1);
+  const head=glowMat('#fff4cf',.26,.25,'#ffe7b0',1.7),tail=glowMat('#ff2b35',.3,.2,'#ff1a25',1.5);
+  const add=(geo,material,pos,rot)=>{const m=new THREE.Mesh(geo,material);m.position.set(...pos);if(rot)m.rotation.set(...rot);m.castShadow=true;m.receiveShadow=true;car.add(m);return m;};
+  add(new THREE.BoxGeometry(1.78,.5,3.95),body,[0,.62,0]);
+  add(new THREE.BoxGeometry(1.62,.3,1.28),body,[0,.96,-1.28]);
+  add(new THREE.BoxGeometry(1.62,.3,1.0),body,[0,.94,1.4]);
+  add(new THREE.BoxGeometry(1.56,.52,1.72),glass,[0,1.11,.1]);
+  add(new THREE.BoxGeometry(1.62,.08,1.8),body,[0,1.4,.1]);
+  for(const side of [-1,1]){
+    add(new THREE.BoxGeometry(.055,.55,.06),body,[side*.76,1.1,-.55]);
+    add(new THREE.BoxGeometry(.055,.55,.06),body,[side*.76,1.1,.7]);
+    add(new THREE.BoxGeometry(.16,.08,.26),body,[side*.94,1.02,-.7]);
+    add(new THREE.BoxGeometry(.055,.22,.055),body,[side*.86,.78,-.7]);
+    for(const wz of [-1.28,1.3]){
+      add(new THREE.CylinderGeometry(.35,.35,.24,18),tire,[side*.86,.37,wz],[0,0,Math.PI/2]);
+      add(new THREE.CylinderGeometry(.2,.2,.25,12),rim,[side*.87,.37,wz],[0,0,Math.PI/2]);
+    }
+    add(new THREE.BoxGeometry(.34,.11,.035),head,[side*.58,.7,-1.99]);
+    add(new THREE.BoxGeometry(.3,.09,.035),tail,[side*.58,.74,1.99]);
+  }
+  add(new THREE.BoxGeometry(.3,.1,.02),plate,[0,.48,-1.995]);
+  add(new THREE.BoxGeometry(1.5,.035,.05),body,[0,1.445,-.82]);
+  return car;
+}
 function makeStreetLamp(group,x,z){
   const metal=detailedSurface('#182a35','metal',801,.32,.85),glow=new THREE.MeshStandardMaterial({color:'#b9f7ff',emissive:'#27dfff',emissiveIntensity:3.2});
   const pole=new THREE.Mesh(new THREE.CylinderGeometry(.055,.085,4.6,10),metal);
@@ -368,7 +451,7 @@ export async function createWorld(onProgress = () => {}) {
   renderer.setPixelRatio(softwareRenderer ? Math.min(devicePixelRatio, .8) : Math.min(devicePixelRatio, matchMedia('(pointer: coarse)').matches ? 1.35 : 1.5));
   renderer.outputColorSpace=THREE.SRGBColorSpace;
   renderer.toneMapping=THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure=1.12;
+  renderer.toneMappingExposure=1.18;
   renderer.setSize(innerWidth, innerHeight);
   renderer.shadowMap.enabled = !softwareRenderer;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -393,17 +476,17 @@ export async function createWorld(onProgress = () => {}) {
   addEnvPanel('#5b74c8', .5, 40, 8, [0, 4, -26], [0, 0, 0]);
   const environmentTarget = pmrem.fromScene(envScene, .04);
   scene.environment = environmentTarget.texture;
-  scene.environmentIntensity = .58;
+  scene.environmentIntensity = .68;
   for (const child of envScene.children) { child.geometry.dispose(); child.material.dispose(); }
   pmrem.dispose();
   const hemisphere = new THREE.HemisphereLight('#8cb8d8','#101522',.72);scene.add(hemisphere);
-  scene.add(new THREE.AmbientLight('#243a60',.32));
+  scene.add(new THREE.AmbientLight('#243a60',.38));
   const moon = new THREE.DirectionalLight('#5d84c8', .3);
   moon.position.set(18, 30, -22);
   scene.add(moon);
   // Soft front fill keeps scanned characters readable against the dark city
   // without flattening the neon key light or casting a second shadow.
-  const fill = new THREE.DirectionalLight('#7fa6d8', .34);
+  const fill = new THREE.DirectionalLight('#7fa6d8', .44);
   fill.position.set(-9, 11, 16);
   scene.add(fill);
   const sun = new THREE.DirectionalLight('#8dbdff',1.65);
@@ -465,6 +548,13 @@ export async function createWorld(onProgress = () => {}) {
   let builtBuildings = 0;
   const buildingColliders = [];
   const buildings = [];
+  // A few parked cars break up the empty wet road, give the street a believable
+  // scale and add headlight/taillight reflections. Kept parallel to the curb so
+  // the centre lane stays clear for combat.
+  for (const [cx, cz, ry, tone, id] of [[-8.15,-16.5,0,'#3b444b',1],[8.2,17.5,Math.PI,'#56262b',2],[8.3,-28,Math.PI,'#293b47',3]]) {
+    makeParkedCar(city, cx, cz, ry, tone, id);
+    buildingColliders.push({ type: 'box', minX: cx - 1.12, maxX: cx + 1.12, minZ: cz - 2.15, maxZ: cz + 2.15 });
+  }
   onProgress(12, '正在生成街区建筑与楼层立面…');
   await yieldToUI();
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
