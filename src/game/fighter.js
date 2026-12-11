@@ -77,16 +77,19 @@ function makeCloak(root){
 // bright, low-saturation, cool pixels in the fragment shader: scanned folds and
 // shading stay intact while each gang member gets a different dark street outfit.
 const GANG_LOOKS=[
- {id:'akuma',jacket:'#333a45',cloth:'#3d4551',accent:'#ff3b4f',rig:'rig',padSide:1,visor:false,beanie:false,pack:false,weapon:'pipe'},
- {id:'kage',jacket:'#283342',cloth:'#323f50',accent:'#3fe6ff',rig:'vest',padSide:-1,visor:true,beanie:false,pack:true,weapon:'pipe'},
- {id:'oni',jacket:'#3f392a',cloth:'#494232',accent:'#ffb14a',rig:'bandolier',padSide:1,visor:false,beanie:true,pack:false,weapon:'cleaver'},
- {id:'yurei',jacket:'#382a3c',cloth:'#433248',accent:'#a06bff',rig:'rig',padSide:-1,visor:true,beanie:false,pack:false,weapon:'pipe'}
+ {id:'akuma',jacket:'#49525f',cloth:'#2c333c',accent:'#ff3b4f',rig:'rig',padSide:1,visor:false,beanie:false,pack:false,weapon:'pipe'},
+ {id:'kage',jacket:'#38495e',cloth:'#293542',accent:'#3fe6ff',rig:'vest',padSide:-1,visor:true,beanie:false,pack:true,weapon:'pipe'},
+ {id:'oni',jacket:'#5a523d',cloth:'#3a352a',accent:'#ffb14a',rig:'bandolier',padSide:1,visor:false,beanie:true,pack:false,weapon:'cleaver'},
+ {id:'yurei',jacket:'#4b3a55',cloth:'#33283a',accent:'#a06bff',rig:'rig',padSide:-1,visor:true,beanie:false,pack:false,weapon:'pipe'}
 ];
 function applyGangWardrobe(visual,look){
  visual.traverse(o=>{
   if(!o.isMesh)return;
   const material=o.material.clone();
-  material.color.set('#d8d4cf');
+  // Keep the base multiplier white: the mask below reads the decoded diffuse
+  // texture, and a dimmed material color used to push shirt pixels under the
+  // mask threshold so the wardrobe tint never applied.
+  material.color.set('#ffffff');
   const jacket=new THREE.Color(look.jacket),rimColor=new THREE.Color(look.accent);
   material.onBeforeCompile=shader=>{
    shader.uniforms.uJacketColor={value:jacket};
@@ -99,8 +102,8 @@ function applyGangWardrobe(visual,look){
     float nsMin=min(min(diffuseColor.r,diffuseColor.g),diffuseColor.b);
     float nsSat=nsMax-nsMin;
     float nsWarm=diffuseColor.r-max(diffuseColor.g,diffuseColor.b);
-    float nsShirt=smoothstep(.28,.4,nsLum)*(1.-smoothstep(.1,.18,nsSat))*(1.-smoothstep(.025,.07,nsWarm));
-    vec3 nsFabric=uJacketColor*(.62+nsLum*.86);
+    float nsShirt=smoothstep(.24,.36,nsLum)*(1.-smoothstep(.14,.22,nsSat))*(1.-smoothstep(.025,.07,nsWarm));
+    vec3 nsFabric=uJacketColor*(.78+nsLum*.95);
     diffuseColor.rgb=mix(diffuseColor.rgb,nsFabric,nsShirt*.96);
    `)
     .replace('#include <emissivemap_fragment>',`#include <emissivemap_fragment>
@@ -383,6 +386,7 @@ export class FighterGame{
  buildScannedGear(enemy,rig,group){
   const look=rig.look,root=rig.root;
   const cloth=new THREE.MeshStandardMaterial({color:look.cloth,roughness:.9,metalness:.04});
+  const canvas=new THREE.MeshStandardMaterial({color:'#4b4a3f',roughness:.94,metalness:.02});
   const leather=new THREE.MeshStandardMaterial({color:'#15171a',roughness:.74,metalness:.08});
   const metal=new THREE.MeshStandardMaterial({color:'#78848b',roughness:.3,metalness:.85});
   const darkMetal=new THREE.MeshStandardMaterial({color:'#202830',roughness:.36,metalness:.72});
@@ -407,8 +411,9 @@ export class FighterGame{
   const collar=add(chest,new THREE.TorusGeometry(.12,.009,6,20),accent);collar.rotation.x=Math.PI/2;collar.position.y=.2;
   if(look.rig==='rig'||look.rig==='vest'){
    for(let i=0;i<3;i++){
-    const x=(i-1)*.085,pouch=add(chest,new THREE.BoxGeometry(.075,.11,.045),cloth);pouch.position.set(x,-.17,-.19);
-    const flap=add(chest,new THREE.BoxGeometry(.08,.03,.02),leather);flap.position.set(x,-.115,-.215);
+    const x=(i-1)*.085,pouch=add(chest,new THREE.BoxGeometry(.072,.1,.04),canvas);pouch.position.set(x,-.17,-.195);
+    const flap=add(chest,new THREE.BoxGeometry(.078,.026,.018),leather);flap.position.set(x,-.122,-.218);
+    add(chest,new THREE.BoxGeometry(.018,.018,.012),metal).position.set(x,-.145,-.219);
    }
    if(look.rig==='vest'){const plate=add(chest,new THREE.BoxGeometry(.27,.2,.045),darkMetal);plate.position.set(0,.05,-.195);const line=add(chest,new THREE.BoxGeometry(.2,.015,.01),accent);line.position.set(0,.055,-.22);}
   }else{
@@ -645,7 +650,7 @@ spawnBossType(type){if(this.bossActive)return;let model,boss;const z=this.player
 spawnEncounter(){if(this.chest?.group){this.scene.remove(this.chest.group);this.chest=null;}if(this.bossDrop?.group){this.scene.remove(this.bossDrop.group);this.bossDrop=null;}for(const e of this.enemies)this.scene.remove(e.model.root);for(const b of this.bullets)this.scene.remove(b.mesh);for(const w of this.waves)this.scene.remove(w.group);this.enemies=[];this.bullets=[];this.waves=[];const n=(this.districtNumber-1)%6+1;this.bossActive=false;if(n<=3)this.spawnWave(5+n);else if(n===4){this.spawnWave(6);this.spawnElites(2);}else if(n===5)this.spawnElites(5);else this.spawnBossType(Math.floor((this.districtNumber-1)/6)%4);this.encounterActive=true;this.encounterCleared=false;this.onAdvance?.({show:false,district:this.districtNumber});this.onDistrict?.(this.districtNumber);this.updateUI();}
 spawnElites(n){for(let i=0;i<n;i++){const model=makeEliteSuit(this.scene,100+i);model.root.scale.setScalar(1.08);const spawn=this.findEnemySpawnPoint(i,n,.85);model.root.position.copy(spawn);model.root.rotation.y=Math.atan2(this.player.root.position.x-spawn.x,this.player.root.position.z-spawn.z);const scale=1+Math.floor((this.districtNumber-1)/6)*.22;model.alwaysShowHealth=true;setHealthDisplay(model,450*scale,450*scale,1.28);const elite={model,hp:450*scale,maxHp:450*scale,attack:1.8*scale,damage:18*scale,stun:0,dead:false,elite:true,ranged:i%2===1,seed:100+i,spawnIndex:i,lastMoveAt:performance.now(),navSide:i%2?1:-1};this.enemies.push(elite);}}showAdvanceArrow(z){if(this.advanceArrow){this.scene.remove(this.advanceArrow);this.advanceArrow.traverse(o=>{o.geometry?.dispose?.();o.material?.dispose?.();});}const shape=new THREE.Shape();shape.moveTo(0,2.55);shape.lineTo(-.82,1.05);shape.lineTo(-.34,1.05);shape.lineTo(-.34,-1.55);shape.lineTo(.34,-1.55);shape.lineTo(.34,1.05);shape.lineTo(.82,1.05);shape.closePath();const geometry=new THREE.ShapeGeometry(shape);const positions=geometry.attributes.position,colors=[];const stops=[new THREE.Color('#ff304f'),new THREE.Color('#ff9c28'),new THREE.Color('#fff044'),new THREE.Color('#43f17b'),new THREE.Color('#22e5ff'),new THREE.Color('#3978ff'),new THREE.Color('#b45cff')];for(let i=0;i<positions.count;i++){const t=THREE.MathUtils.clamp((positions.getY(i)+1.55)/4.1,0,1)*(stops.length-1),idx=Math.min(stops.length-2,Math.floor(t)),c=stops[idx].clone().lerp(stops[idx+1],t-idx);colors.push(c.r,c.g,c.b);}geometry.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));geometry.rotateX(-Math.PI/2);const material=new THREE.MeshBasicMaterial({vertexColors:true,side:THREE.DoubleSide,transparent:true,opacity:.96,depthWrite:false});this.advanceArrow=new THREE.Group();const arrow=new THREE.Mesh(geometry,material);arrow.position.y=.14;arrow.renderOrder=5;arrow.scale.set(1.35,1,1.35);this.advanceArrow.add(arrow);const halo=new THREE.Mesh(new THREE.ShapeGeometry(shape),new THREE.MeshBasicMaterial({color:'#ffffff',transparent:true,opacity:.12,side:THREE.DoubleSide,depthWrite:false}));halo.scale.set(1.22,1.12,1.22);halo.position.y=.105;halo.rotation.x=-Math.PI/2;this.advanceArrow.add(halo);const beacon=new THREE.PointLight('#54f5ff',7,7,2);beacon.position.y=.45;this.advanceArrow.add(beacon);this.advanceArrow.position.set(0,0,z);this.scene.add(this.advanceArrow);}
  advanceDistrict(){this.unlockAchievement('district_'+Math.min(30,this.districtNumber),'街区征服者','推进至第 '+this.districtNumber+' 街区',Math.min(120,15+this.districtNumber*3));if(!this.encounterCleared)return;if(this.advanceArrow){this.scene.remove(this.advanceArrow);this.advanceArrow.traverse(o=>{o.geometry?.dispose?.();o.material?.dispose?.();});this.advanceArrow=null;}this.districtNumber++;this.maxDistrictReached=Math.max(this.maxDistrictReached||1,this.districtNumber);localStorage.setItem('ns_campaign_max_district',String(this.maxDistrictReached));this.districtProgress=this.districtNumber;this.checkExpandedAchievements('districts',this.districtNumber-1);this.saveCampaign();this.createHistorySave('抵达新街区');this.spawnEncounter();this.onToast?.('进入街区 '+this.districtNumber);}
-createFirstPersonWeapon(){const g=new THREE.Group();const arm=new THREE.Mesh(new THREE.BoxGeometry(.2,.55,.22),mat('#252b32'));arm.position.set(.42,-.48,-.68);g.add(arm);const blade=new THREE.Mesh(new THREE.BoxGeometry(.055,.8,.045),mat('#dce8ef',.2,.85));blade.position.set(.43,-.05,-1);blade.rotation.z=-.18;g.add(blade);const grip=new THREE.Mesh(new THREE.CylinderGeometry(.035,.04,.3,8),mat('#17191d'));grip.position.set(.43,-.55,-.68);g.add(grip);this.fpWeapon=g;this.camera.add(g);const viewLight=new THREE.PointLight('#cfe4ff',2.7,2.4,2);viewLight.position.set(.34,-.02,-.34);this.camera.add(viewLight);this.refreshFirstPersonWeapon();}
+createFirstPersonWeapon(){const g=new THREE.Group();const arm=new THREE.Mesh(new THREE.BoxGeometry(.2,.55,.22),mat('#252b32'));arm.position.set(.42,-.48,-.68);g.add(arm);const blade=new THREE.Mesh(new THREE.BoxGeometry(.055,.8,.045),mat('#dce8ef',.2,.85));blade.position.set(.43,-.05,-1);blade.rotation.z=-.18;g.add(blade);const grip=new THREE.Mesh(new THREE.CylinderGeometry(.035,.04,.3,8),mat('#17191d'));grip.position.set(.43,-.55,-.68);g.add(grip);this.fpWeapon=g;this.camera.add(g);const viewLight=new THREE.PointLight('#cfe4ff',2.05,2.4,2);viewLight.position.set(.34,-.02,-.34);this.camera.add(viewLight);this.refreshFirstPersonWeapon();}
 refreshFirstPersonWeapon(){
   if(!this.fpWeapon)return;
   while(this.fpWeapon.children.length){const child=this.fpWeapon.children.pop();child.parent=null;child.traverse?.(o=>{if(o.geometry)o.geometry.dispose();});}
@@ -688,7 +693,7 @@ refreshFirstPersonWeapon(){
     for(let i=0;i<5;i++)add(new THREE.BoxGeometry(.2,.018,.035),darkSteel,[.42,-.27,-.63-i*.075]);
     for(const side of [-1,1])for(let i=0;i<3;i++)add(new THREE.CylinderGeometry(.012,.012,.018,10),steel,[.42+side*.096,-.39,-.58-i*.12],[0,0,Math.PI/2]);
   }else{
-    const bladeMat=new THREE.MeshStandardMaterial({color:id==='demon'?'#b9a1d8':id==='solar'?'#d8c89c':'#c2ced8',metalness:id==='katana'?.68:.9,roughness:id==='katana'?.26:.14,emissive:id==='demon'?'#6d20b9':id==='solar'?'#9b641b':'#243c4e',emissiveIntensity:id==='katana'?.4:.45});
+    const bladeMat=new THREE.MeshStandardMaterial({color:id==='demon'?'#b9a1d8':id==='solar'?'#d8c89c':'#aebcc8',metalness:id==='katana'?.74:.9,roughness:id==='katana'?.22:.14,emissive:id==='demon'?'#6d20b9':id==='solar'?'#9b641b':'#1a2b38',emissiveIntensity:id==='katana'?.25:.45});
     const shape=new THREE.Shape();shape.moveTo(-.035,0);shape.quadraticCurveTo(-.02,.35,-.014,.72);shape.quadraticCurveTo(.004,1.02,.055,1.2);shape.lineTo(.079,1.19);shape.quadraticCurveTo(.044,.68,.028,0);shape.closePath();
     const bladeGeo=new THREE.ExtrudeGeometry(shape,{depth:.014,bevelEnabled:true,bevelSegments:3,steps:1,bevelSize:.007,bevelThickness:.007});bladeGeo.computeVertexNormals();
     const blade=add(bladeGeo,bladeMat,[.43,-.55,-1.03],[0,0,-.1]);

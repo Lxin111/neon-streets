@@ -241,7 +241,7 @@ try {
     const actualSpawnDelta = actualSpawn.clone().sub(playerPos);
     const actualSpawnDistance = actualSpawnDelta.length();
     const actualSpawnForwardDot = actualSpawnDelta.normalize().dot(forward);
-    boss.model.root.position.copy(playerPos).addScaledVector(forward, 5.2).addScaledVector(right, .9);
+    boss.model.root.position.copy(playerPos).addScaledVector(forward, 5.2).addScaledVector(right, 1.45);
     boss.model.root.position.y = 0;
     const towardPlayer = playerPos.sub(boss.model.root.position).setY(0).normalize();
     boss.model.root.rotation.y = Math.atan2(-towardPlayer.x, -towardPlayer.z);
