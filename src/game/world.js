@@ -393,7 +393,7 @@ function getLampGlowTexture(){
   if(lampGlowTexture)return lampGlowTexture;
   const canvas=document.createElement('canvas');canvas.width=canvas.height=128;
   const ctx=canvas.getContext('2d'),gradient=ctx.createRadialGradient(64,64,2,64,64,64);
-  gradient.addColorStop(0,'rgba(255,255,255,1)');gradient.addColorStop(.22,'rgba(255,255,255,.55)');gradient.addColorStop(.55,'rgba(255,255,255,.13)');gradient.addColorStop(1,'rgba(255,255,255,0)');
+  gradient.addColorStop(0,'rgba(255,255,255,.85)');gradient.addColorStop(.16,'rgba(255,255,255,.42)');gradient.addColorStop(.46,'rgba(255,255,255,.14)');gradient.addColorStop(1,'rgba(255,255,255,0)');
   ctx.fillStyle=gradient;ctx.fillRect(0,0,128,128);
   lampGlowTexture=new THREE.CanvasTexture(canvas);lampGlowTexture.colorSpace=THREE.SRGBColorSpace;
   return lampGlowTexture;

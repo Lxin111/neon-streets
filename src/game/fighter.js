@@ -187,7 +187,7 @@ function hulkSnapshot(){return null;}
 function makeHulkBoss(scene){
  let root;
  try{root=new THREE.Group();scene.add(root);
- const skin=texturedMat('#8d8377','skin',91,.68),light=texturedMat('#a2988b','skin',92,.62),shadow=mat('#3c332c',.86),shorts=texturedMat('#161d24','fabric',93,.9),hair=mat('#191817',.95),eye=new THREE.MeshStandardMaterial({color:'#2a0b0d',emissive:'#ff2638',emissiveIntensity:1.25,metalness:.2,roughness:.28}),crease=mat('#5c5147',.9),armor=texturedMat('#8a97a3','metal',94,.44,.52),armorLight=texturedMat('#c2ccd4','metal',95,.34,.62),armorDark=mat('#242b32',.7,.36),armorEdge=mat('#c9d4dc',.24,.9),cable=mat('#141313',.68,.2);
+ const skin=texturedMat('#8d8377','skin',91,.68),light=texturedMat('#a2988b','skin',92,.62),shadow=mat('#3c332c',.86),shorts=texturedMat('#161d24','fabric',93,.9),hair=mat('#191817',.95),eye=new THREE.MeshStandardMaterial({color:'#2a0b0d',emissive:'#ff2638',emissiveIntensity:1.25,metalness:.2,roughness:.28}),crease=mat('#5c5147',.9),armor=texturedMat('#93a0ab','metal',94,.5,.28),armorLight=texturedMat('#c6d0d8','metal',95,.42,.34),armorDark=mat('#242b32',.7,.36),armorEdge=mat('#c9d4dc',.24,.9),cable=mat('#141313',.68,.2);
  for(const material of [skin,light,shadow,shorts,hair,eye,crease,armor,armorLight,armorDark,armorEdge,cable]){material.side=THREE.DoubleSide;material.needsUpdate=true;}
  // Sculpted loft meshes: continuous changing cross-sections replace the old stack of primitive balls.
  const loft=(profile,material,segments=40)=>{const g=organicGeometry(profile,segments);g.computeBoundingBox();g.computeBoundingSphere();const m=new THREE.Mesh(g,material);m.castShadow=true;m.receiveShadow=true;m.frustumCulled=false;m.visible=true;return m;};
@@ -256,14 +256,20 @@ function makeHulkBoss(scene){
  }
  // Tapered carapace over the upper torso: wide at the pecs, narrow at the
  // waist. A wrapped shell replaces the flat box that read as a bib.
- shape([[1.48,.68,.36],[1.56,.74,.38],[1.66,.79,.39],[1.78,.82,.405],[1.9,.78,.39],[2.02,.64,.33],[2.1,.46,.28]],armor,root);
- const cuirassRim=new THREE.Mesh(new THREE.TorusGeometry(.66,.028,8,32),armorEdge);cuirassRim.rotation.x=Math.PI/2;cuirassRim.scale.z=.56;add(cuirassRim,root,[0,1.49,0]);
+ shape([[1.48,.72,.38],[1.56,.78,.40],[1.66,.83,.405],[1.78,.88,.42],[1.9,.81,.40],[2.02,.67,.34],[2.1,.49,.29],[2.16,.32,.25]],armor,root);
+ const cuirassRim=new THREE.Mesh(new THREE.TorusGeometry(.7,.028,8,32),armorEdge);cuirassRim.rotation.x=Math.PI/2;cuirassRim.scale.z=.53;add(cuirassRim,root,[0,1.49,0]);
+ const cuirassCollar=new THREE.Mesh(new THREE.TorusGeometry(.33,.026,8,28),armorEdge);cuirassCollar.rotation.x=Math.PI/2;cuirassCollar.scale.z=.78;add(cuirassCollar,root,[0,2.15,0]);
+ const neckSeal=new THREE.Mesh(new THREE.RingGeometry(.22,.335,28),armorDark);neckSeal.rotation.x=-Math.PI/2;add(neckSeal,root,[0,2.155,0]);
  for(const side of [-1,1]){
-  const pec=new THREE.Mesh(new THREE.SphereGeometry(.2,18,12),armorLight);pec.scale.set(1.2,.5,.22);pec.position.set(side*.26,1.94,-.4);pec.rotation.z=side*.1;pec.castShadow=true;root.add(pec);
-  const strap=new THREE.Mesh(new THREE.BoxGeometry(.07,.34,.03),armorDark);strap.rotation.z=side*.3;add(strap,root,[side*.24,2.0,-.382]);
-  const buckle=new THREE.Mesh(new THREE.BoxGeometry(.09,.055,.022),armorEdge);add(buckle,root,[side*.31,1.9,-.408]);
+  const pec=new THREE.Mesh(new THREE.SphereGeometry(.18,18,12),armor);pec.scale.set(1.15,.42,.18);pec.position.set(side*.27,1.92,-.4);pec.rotation.z=side*.08;pec.castShadow=true;root.add(pec);
+  const strap=new THREE.Mesh(new THREE.BoxGeometry(.07,.34,.03),armorDark);strap.rotation.z=side*.3;add(strap,root,[side*.24,2.0,-.36]);
+  const buckle=new THREE.Mesh(new THREE.BoxGeometry(.09,.055,.022),armorEdge);add(buckle,root,[side*.31,1.9,-.39]);
  }
  add(new THREE.Mesh(new THREE.BoxGeometry(.72,.035,.06),armorEdge),root,[0,2.045,-.33]);
+ for(const side of [-1,1]){
+  const seamCurve=new THREE.CatmullRomCurve3([new THREE.Vector3(side*.4,2.04,-.235),new THREE.Vector3(side*.55,1.94,-.255),new THREE.Vector3(side*.63,1.74,-.288),new THREE.Vector3(side*.56,1.54,-.268)]);
+  add(new THREE.Mesh(new THREE.TubeGeometry(seamCurve,12,.014,6,false),armorDark),root);
+ }
  const reactorMount=new THREE.Mesh(new THREE.CylinderGeometry(.17,.17,.055,20),armorDark);reactorMount.rotation.x=Math.PI/2;add(reactorMount,root,[0,1.76,-.415]);
  const reactor=new THREE.Mesh(new THREE.CylinderGeometry(.09,.09,.06,20),eye);reactor.rotation.x=Math.PI/2;add(reactor,root,[0,1.76,-.447]);
  const reactorRing=new THREE.Mesh(new THREE.TorusGeometry(.12,.02,8,24),armorEdge);add(reactorRing,root,[0,1.76,-.478]);
@@ -414,7 +420,7 @@ export class FighterGame{
   const face=new THREE.Group();root.add(face);gear.face=face;
   // Cloth half-mask wraps the lower face; a curved visor and beanie break up
   // the identical scanned head silhouette.
-  if(true){const mask=add(face,new THREE.CylinderGeometry(.113,.122,.09,16,1,true,Math.PI-.64,1.28),cloth);mask.position.y=-.04;}
+  if(true){const mask=add(face,new THREE.CylinderGeometry(.116,.125,.1,16,1,true,Math.PI-.62,1.24),cloth);mask.position.y=-.062;const seam=add(face,new THREE.BoxGeometry(.16,.01,.008),leather);seam.position.set(0,-.024,-.118);}
   if(look.visor){
    const visor=add(face,new THREE.CylinderGeometry(.119,.121,.032,18,1,true,Math.PI-.55,1.1),accent);visor.position.y=.048;
    const bar=add(face,new THREE.BoxGeometry(.16,.012,.008),accent);bar.position.set(0,.048,-.121);
@@ -425,13 +431,14 @@ export class FighterGame{
   }
   const chest=new THREE.Group();root.add(chest);gear.chest=chest;
   const strap=add(chest,new THREE.TorusGeometry(.258,.017,6,24),leather);strap.rotation.x=Math.PI/2;strap.scale.set(.96,.72,1);
+  const cummerbund=add(chest,new THREE.TorusGeometry(.248,.022,6,24),leather);cummerbund.rotation.x=Math.PI/2;cummerbund.scale.set(.95,.74,1);cummerbund.position.y=-.128;
   const buckle=add(chest,new THREE.BoxGeometry(.06,.05,.02),metal);buckle.position.set(0,-.01,-.2);
   const collar=add(chest,new THREE.TorusGeometry(.12,.009,6,20),accent);collar.rotation.x=Math.PI/2;collar.position.y=.2;
   if(look.rig==='rig'||look.rig==='vest'){
    for(let i=0;i<3;i++){
-    const x=(i-1)*.085,pouch=add(chest,new THREE.BoxGeometry(.072,.1,.04),canvas);pouch.position.set(x,-.17,-.195);
-    const flap=add(chest,new THREE.BoxGeometry(.078,.026,.018),leather);flap.position.set(x,-.122,-.218);
-    add(chest,new THREE.BoxGeometry(.018,.018,.012),metal).position.set(x,-.145,-.219);
+    const x=(i-1)*.085,pouch=add(chest,new THREE.BoxGeometry(.072,.1,.04),canvas);pouch.position.set(x,-.178,-.192);
+    const flap=add(chest,new THREE.BoxGeometry(.078,.026,.018),leather);flap.position.set(x,-.132,-.214);
+    add(chest,new THREE.BoxGeometry(.018,.018,.012),metal).position.set(x,-.158,-.216);
    }
    if(look.rig==='vest'){const plate=add(chest,new THREE.BoxGeometry(.27,.2,.045),darkMetal);plate.position.set(0,.05,-.195);const line=add(chest,new THREE.BoxGeometry(.2,.015,.01),accent);line.position.set(0,.055,-.22);}
   }else{
