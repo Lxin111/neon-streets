@@ -354,6 +354,7 @@ try {
   console.log('PAGE_ERRORS=0');
   console.log('CONSOLE_ERRORS=' + consoleErrors.length);
   if (consoleErrors.length) console.log(consoleErrors.join('\n'));
+  if (consoleErrors.some(error => /Shader Error|not compiled/i.test(error))) throw new Error('Shader compilation failed:\n' + consoleErrors.join('\n'));
   const liveUrl = 'https://lxin111.github.io/neon-streets/?smoke=' + (process.env.GITHUB_SHA || Date.now());
   const noCache = { 'Cache-Control': 'no-cache' };
   const liveResponse = await fetch(liveUrl, { headers: noCache, signal: AbortSignal.timeout(30000) });

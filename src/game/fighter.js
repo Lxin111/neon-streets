@@ -91,6 +91,7 @@ function applyGangWardrobe(visual,look){
   material.onBeforeCompile=shader=>{
    shader.uniforms.uJacketColor={value:jacket};
    shader.uniforms.uRimColor={value:rimColor};
+   shader.fragmentShader='uniform vec3 uJacketColor;uniform vec3 uRimColor;\n'+shader.fragmentShader;
    shader.fragmentShader=shader.fragmentShader
     .replace('#include <map_fragment>',`#include <map_fragment>
     float nsLum=dot(diffuseColor.rgb,vec3(.299,.587,.114));
