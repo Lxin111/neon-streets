@@ -97,7 +97,8 @@ export class CombatFeel {
 
   createTrail() {
     this.trailGroup = new THREE.Group();
-    this.trailGroup.position.set(.16, -.1, -.92);
+    this.trailGroup.position.set(.5, -.26, -.8);
+    this.trailGroup.rotation.z = -.4;
     this.trailGroup.visible = false;
     this.camera.add(this.trailGroup);
 
@@ -120,12 +121,12 @@ export class CombatFeel {
       side: THREE.DoubleSide
     });
 
-    const trailGeometry = new THREE.RingGeometry(.5, .84, 48, 1, -.32, 2.05);
+    const trailGeometry = new THREE.RingGeometry(.3, .42, 40, 1, -.18, 1.5);
     this.trailMesh = new THREE.Mesh(trailGeometry, this.trailMaterial);
     this.trailMesh.renderOrder = 40;
     this.trailGroup.add(this.trailMesh);
 
-    const glowGeometry = new THREE.RingGeometry(.42, .96, 48, 1, -.32, 2.05);
+    const glowGeometry = new THREE.RingGeometry(.27, .47, 40, 1, -.22, 1.58);
     this.trailGlow = new THREE.Mesh(glowGeometry, this.trailGlowMaterial);
     this.trailGlow.renderOrder = 39;
     this.trailGroup.add(this.trailGlow);
@@ -162,7 +163,7 @@ export class CombatFeel {
 
   slash(color = '#8ff8ff', power = 1) {
     const strength = Math.max(.5, Math.min(2.4, Number(power) || 1));
-    this.trailLife = this.trailMax = .15 + strength * .06;
+    this.trailLife = this.trailMax = .12 + strength * .05;
     this.trailDir *= -1;
     this.trailMaterial.color.set(color);
     this.trailGlowMaterial.color.set(color);
@@ -347,10 +348,10 @@ export class CombatFeel {
       const progress = 1 - this.trailLife / this.trailMax;
       const eased = 1 - Math.pow(1 - progress, 3);
       const fade = Math.sin(Math.min(1, progress) * Math.PI);
-      this.trailMesh.rotation.z = this.trailDir * (-1.05 + eased * 2.1);
+      this.trailMesh.rotation.z = this.trailDir * (-.85 + eased * 1.7);
       this.trailGlow.rotation.z = this.trailMesh.rotation.z - .05;
-      this.trailMaterial.opacity = fade * .9;
-      this.trailGlowMaterial.opacity = fade * .26;
+      this.trailMaterial.opacity = fade * .58;
+      this.trailGlowMaterial.opacity = fade * .16;
       this.trailMesh.scale.setScalar(.96 + eased * .18);
       this.trailGlow.scale.setScalar(.98 + eased * .22);
       if (this.trailLife <= 0) this.trailGroup.visible = false;

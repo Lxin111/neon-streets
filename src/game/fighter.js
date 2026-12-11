@@ -438,14 +438,16 @@ refreshFirstPersonWeapon(){
   if(!this.fpWeapon)return;
   while(this.fpWeapon.children.length){const child=this.fpWeapon.children.pop();child.parent=null;child.traverse?.(o=>{if(o.geometry)o.geometry.dispose();});}
   const id=this.activeWeapon;
-  const add=(geo,material,pos,rot)=>{const m=new THREE.Mesh(geo,material);m.position.set(...pos);if(rot)m.rotation.set(...rot);m.castShadow=false;m.receiveShadow=false;this.fpWeapon.add(m);return m;};
+  const vm=new THREE.Group();this.fpWeapon.add(vm);
+  const add=(geo,material,pos,rot)=>{const m=new THREE.Mesh(geo,material);m.position.set(...pos);if(rot)m.rotation.set(...rot);m.castShadow=false;m.receiveShadow=false;vm.add(m);return m;};
   const steel=new THREE.MeshStandardMaterial({color:'#aebbc5',metalness:.94,roughness:.2});
   const darkSteel=new THREE.MeshStandardMaterial({color:'#202a32',metalness:.88,roughness:.27});
   const black=new THREE.MeshStandardMaterial({color:'#11171c',metalness:.48,roughness:.62});
   const leather=new THREE.MeshStandardMaterial({color:'#493326',metalness:.05,roughness:.88});
   const gold=new THREE.MeshStandardMaterial({color:'#c69b4d',metalness:.88,roughness:.22});
   const glow=(color)=>new THREE.MeshStandardMaterial({color,metalness:.7,roughness:.18,emissive:color,emissiveIntensity:.8});
-  add(new THREE.BoxGeometry(.2,.4,.18),new THREE.MeshStandardMaterial({color:'#252b32',roughness:.72,metalness:.25}),[.42,-.49,-.68]);
+  add(new THREE.BoxGeometry(.17,.5,.17),new THREE.MeshStandardMaterial({color:'#252b32',roughness:.72,metalness:.25}),[.48,-.7,-.78],[.16,0,-.14]);
+  add(new THREE.BoxGeometry(.16,.17,.16),leather,[.43,-.9,-1.0],[.1,0,-.1]);
   if(id==='ak'){
     add(new THREE.BoxGeometry(.19,.22,.58),darkSteel,[.42,-.39,-.79]);
     add(new THREE.BoxGeometry(.17,.16,.28),leather,[.42,-.43,-.37]);
@@ -476,6 +478,11 @@ refreshFirstPersonWeapon(){
     if(id==='solar'){for(const side of [-1,1])add(new THREE.BoxGeometry(.035,1.05,.035),glow('#ffe7a0'),[.43+side*.075,-.02,-1.01]);}
     if(id==='demon'){for(let i=0;i<9;i++){const shard=add(new THREE.DodecahedronGeometry(.045,1),glow('#9c4cff'),[.43+Math.sin(i*1.7)*.12,-.4+i*.105,-1.02]);shard.rotation.z=(i-4)*.07;}}
   }
+  // Keep the katana at a believable PC first-person scale: shrink the model
+  // around the camera origin, then push it back so it does not fill the view.
+  vm.scale.setScalar(.58);
+  vm.position.set(.08,-.08,-.45);
+  vm.rotation.z=-.06;
  }
 awardCore(type){const core={name:['巨力核心','蛛皇核心','裂地核心','虚空核心'][type]||'未知核心',attack:0,speed:0,crit:0,critDmg:0,hp:0};if(type===0){core.attack=8;core.hp=10;}if(type===1){core.speed=25;core.crit=10;core.critDmg=50;core.hp=25;}if(type===2){core.attack=12;core.hp=15;}if(type===3){core.crit=8;core.critDmg=35;core.speed=10;}this.coreInventory.push(core);this.saveCampaign();this.onCore?.(this.coreSlots,this.coreInventory);this.onToast?.('获得核心：'+core.name+'，请在 C 角色面板装备');}
 equipCore(index){const core=this.coreInventory[index];if(this.cores.includes(core)){this.onToast?.('该核心已经装备');return;}const slot=this.coreSlots.findIndex(x=>!x);if(!core||slot<0){this.onToast?.('核心槽已满');return;}this.coreSlots[slot]=core;this.cores.push(core);this.applyCores();this.saveCampaign();this.onCore?.(this.coreSlots,this.coreInventory);this.updateUI();this.onToast?.('已装备：'+core.name);}
