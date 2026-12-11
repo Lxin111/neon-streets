@@ -23,7 +23,7 @@ export class EnvironmentSystem {
     for(let i=0;i<this.rainCount;i++)this.resetRain(i,true);
     for(let i=0;i<this.snowCount;i++)this.resetSnow(i,true);
     const rainGeo=new THREE.BufferGeometry();rainGeo.setAttribute('position',new THREE.BufferAttribute(this.rainPositions,3));
-    this.rain=new THREE.LineSegments(rainGeo,new THREE.LineBasicMaterial({color:'#a9d4ff',transparent:true,opacity:.38}));
+    this.rain=new THREE.LineSegments(rainGeo,new THREE.LineBasicMaterial({color:'#9fc8ee',transparent:true,opacity:.3}));
     this.rain.frustumCulled=false;this.rain.visible=false;scene.add(this.rain);
     const snowGeo=new THREE.BufferGeometry();snowGeo.setAttribute('position',new THREE.BufferAttribute(this.snowPositions,3));
     this.snow=new THREE.Points(snowGeo,new THREE.PointsMaterial({color:'#eaf7ff',size:.085,transparent:true,opacity:.9,sizeAttenuation:true}));
@@ -43,9 +43,11 @@ export class EnvironmentSystem {
     this.apply();
   }
   resetRain(i,initial=false){
-    const x=(Math.random()-.5)*34,z=(Math.random()-.5)*34,y=initial?Math.random()*18:14+Math.random()*5;
-    const n=i*6;this.rainPositions[n]=x;this.rainPositions[n+1]=y;this.rainPositions[n+2]=z;
-    this.rainPositions[n+3]=x-.2;this.rainPositions[n+4]=y-1.05;this.rainPositions[n+5]=z;
+    let x,z;do{const ux=Math.random()-.5,uz=Math.random()-.5;x=ux*34;z=uz*34;}while(x*x+z*z<4.8);
+    const y=initial?Math.random()*18:14+Math.random()*5;
+    const n=i*6,length=.7+Math.random()*.55;
+    this.rainPositions[n]=x;this.rainPositions[n+1]=y;this.rainPositions[n+2]=z;
+    this.rainPositions[n+3]=x-.16;this.rainPositions[n+4]=y-length;this.rainPositions[n+5]=z;
   }
   resetSnow(i,initial=false){
     const n=i*3;this.snowPositions[n]=(Math.random()-.5)*32;this.snowPositions[n+1]=initial?Math.random()*16:13+Math.random()*4;this.snowPositions[n+2]=(Math.random()-.5)*32;
@@ -61,10 +63,10 @@ export class EnvironmentSystem {
     if(this.weather==='rain'){sky.multiplyScalar(.68);ground.multiplyScalar(.82);}
     if(this.weather==='snow'){sky.lerp(new THREE.Color('#a8c8dc'),.3);ground.lerp(new THREE.Color('#9eabb4'),.35);}
     this.scene.background.copy(sky);
-    this.skyUniforms.topColor.value.copy(sky).multiplyScalar(.44);
-    this.skyUniforms.horizonColor.value.copy(sky).lerp(new THREE.Color('#23465f'),.46).lerp(new THREE.Color('#3a2542'),(1-day)*.22).multiplyScalar(this.weather==='rain'?1.04:1);
-    this.skyUniforms.starStrength.value=(1-day)*(this.weather==='clear'?.9:this.weather==='rain'?.18:.45);
-    if(this.scene.fog){this.scene.fog.color.copy(sky);this.scene.fog.density=this.weather==='fog'?.027:this.weather==='rain'?.014:this.weather==='snow'?.011:.0065+(1-day)*.003;}
+    this.skyUniforms.topColor.value.copy(sky).lerp(new THREE.Color('#101c33'),.62).multiplyScalar(.94);
+    this.skyUniforms.horizonColor.value.copy(sky).lerp(new THREE.Color('#2b4a66'),.52).lerp(new THREE.Color('#4a3040'),(1-day)*.3).multiplyScalar(this.weather==='rain'?1.12:1);
+    this.skyUniforms.starStrength.value=(1-day)*(this.weather==='clear'?.9:this.weather==='rain'?.22:.45);
+    if(this.scene.fog){this.scene.fog.color.copy(sky).lerp(this.skyUniforms.horizonColor.value,.45);this.scene.fog.density=this.weather==='fog'?.027:this.weather==='rain'?.014:this.weather==='snow'?.011:.0065+(1-day)*.003;}
     this.hemi.color.copy(new THREE.Color('#a8c9e5').lerp(new THREE.Color('#e4d7c0'),day*.55));
     this.hemi.groundColor.copy(ground);this.hemi.intensity=.55+day*.45;
     const angle=(h/24)*Math.PI*2-Math.PI/2;
@@ -73,7 +75,7 @@ export class EnvironmentSystem {
     this.sun.color.set(this.weather==='snow'?'#dcecff':this.weather==='rain'||this.weather==='fog'?'#a9bac9':twilight>.25?'#ffbd88':'#b8d8ff');
     this.sunVisual.visible=day>.04&&this.time>5&&this.time<20.2;this.sunDisc.material.color.set(twilight>.2?'#ffcf91':'#fff0b3');
     this.rain.visible=this.weather==='rain';this.snow.visible=this.weather==='snow';
-    this.rain.material.opacity=this.weather==='rain'?.38:0;
+    this.rain.material.opacity=this.weather==='rain'?.3:0;
   }
   update(dt,center){
     this.camera.getWorldPosition(this.skyDome.position);

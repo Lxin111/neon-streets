@@ -398,6 +398,55 @@ function getLampGlowTexture(){
   lampGlowTexture=new THREE.CanvasTexture(canvas);lampGlowTexture.colorSpace=THREE.SRGBColorSpace;
   return lampGlowTexture;
 }
+let distantFacadeTexture=null;
+function getDistantFacadeTexture(){
+  if(distantFacadeTexture)return distantFacadeTexture;
+  const canvas=document.createElement('canvas');canvas.width=128;canvas.height=256;
+  const ctx=canvas.getContext('2d');
+  ctx.fillStyle='#080d15';ctx.fillRect(0,0,128,256);
+  let state=7919;const rand=()=>{state=(state*1664525+1013904223)>>>0;return state/4294967296;};
+  ctx.fillStyle='#111b24';
+  for(let y=0;y<256;y+=13)ctx.fillRect(0,y,128,2);
+  for(let x=0;x<128;x+=17)ctx.fillRect(x,0,2,256);
+  const palette=['#ffd39a','#9fe6ff','#ff89bf','#b69cff','#ffe98a'];
+  for(let row=0;row<18;row++)for(let col=0;col<7;col++){
+    const x=7+col*17,y=7+row*13;
+    ctx.fillStyle='#05090e';ctx.fillRect(x,y,10,7);
+    if(rand()<.62){ctx.fillStyle=palette[(rand()*palette.length)|0];ctx.globalAlpha=.5+rand()*.5;ctx.fillRect(x+1,y+1,8,5);ctx.globalAlpha=1;}
+    else{ctx.fillStyle='#16212a';ctx.fillRect(x+1,y+1,8,5);}
+  }
+  for(let i=0;i<5;i++){
+    const x=6+((rand()*7)|0)*17;
+    ctx.fillStyle=palette[(rand()*palette.length)|0];ctx.globalAlpha=.5+rand()*.45;ctx.fillRect(x,2,3,252);ctx.globalAlpha=1;
+  }
+  distantFacadeTexture=new THREE.CanvasTexture(canvas);distantFacadeTexture.wrapS=distantFacadeTexture.wrapT=THREE.RepeatWrapping;distantFacadeTexture.colorSpace=THREE.SRGBColorSpace;distantFacadeTexture.anisotropy=4;
+  return distantFacadeTexture;
+}
+const distantFacadeMaterials=[];
+function getDistantFacadeMaterial(index){
+  if(!distantFacadeMaterials[index])distantFacadeMaterials[index]=new THREE.MeshBasicMaterial({map:getDistantFacadeTexture(),color:['#a9b7c6','#c0a8ba','#a9c6bf'][index%3],fog:true});
+  return distantFacadeMaterials[index];
+}
+function makeVendingMachine(group,x,z,rotY,accent,seed=1){
+  const g=new THREE.Group();g.position.set(x,0,z);g.rotation.y=rotY;group.add(g);
+  const body=detailedSurface('#202a31','metal',720+seed,.38,.68),frame=mat('#0c1116',.6,.35);
+  const panel=glowMat('#0b1a24',.22,.25,'#9fe8ff',.7),accentMat=glowMat('#2a1020',.24,.25,accent,1.35);
+  const goods=[glowMat('#3a2412',.18,.2,'#ffd08a',1.1),glowMat('#122a2f',.18,.2,'#7fe9ff',1.15),glowMat('#301224',.18,.2,'#ff86c4',1.1)];
+  const add=(geo,material,pos)=>{const m=new THREE.Mesh(geo,material);m.position.set(...pos);m.castShadow=true;m.receiveShadow=true;g.add(m);return m;};
+  add(new THREE.BoxGeometry(1.02,1.88,.72),body,[0,.98,0]);
+  add(new THREE.BoxGeometry(1.08,.08,.78),frame,[0,.04,0]);
+  add(new THREE.BoxGeometry(.92,1.36,.045),panel,[0,1.3,.365]);
+  for(let row=0;row<3;row++)for(let col=0;col<4;col++)add(new THREE.BoxGeometry(.15,.2,.035),goods[(row+col+seed)%3],[-.33+col*.22,1.1+row*.36,.4]);
+  add(new THREE.BoxGeometry(.98,.26,.06),frame,[0,1.94,.37]);
+  add(new THREE.BoxGeometry(.86,.16,.02),accentMat,[0,1.94,.405]);
+  add(new THREE.BoxGeometry(.04,1.55,.045),accentMat,[.5,1.05,.365]);
+  add(new THREE.BoxGeometry(.18,.28,.03),frame,[.35,.72,.395]);
+  add(new THREE.BoxGeometry(.05,.05,.02),accentMat,[.35,.78,.412]);
+  const light=new THREE.PointLight(accent,4.2,5.2,2);light.position.set(0,1.7,.7);g.add(light);
+  const decal=new THREE.Mesh(new THREE.PlaneGeometry(2.2,3),new THREE.MeshBasicMaterial({map:wetGlowTexture(accent),transparent:true,opacity:.3,blending:THREE.AdditiveBlending,depthWrite:false,toneMapped:false}));
+  decal.rotation.x=-Math.PI/2;decal.position.set(0,.1,1.35);decal.renderOrder=2;g.add(decal);
+  return g;
+}
 function makeParkedCar(group,x,z,rotY,color,seed=1){
   const car=new THREE.Group();car.position.set(x,0,z);car.rotation.y=rotY;group.add(car);
   const body=detailedSurface(color,'metal',700+seed,.34,.62);
@@ -555,6 +604,13 @@ export async function createWorld(onProgress = () => {}) {
     makeParkedCar(city, cx, cz, ry, tone, id);
     buildingColliders.push({ type: 'box', minX: cx - 1.12, maxX: cx + 1.12, minZ: cz - 2.15, maxZ: cz + 2.15 });
   }
+  // Lit vending machines along the plaza edges act as street-level neon
+  // sources: their product panels and spill light break up the empty road and
+  // read instantly as a lived-in city.
+  for (const [vx, vz, ry, tone, id] of [[-10.4,-6.5,Math.PI/2,'#ff3f9b',1],[10.3,-9,-Math.PI/2,'#3fe6ff',2],[-10.2,8,Math.PI/2,'#ffb14a',3],[10.4,10.5,-Math.PI/2,'#a06bff',4]]) {
+    makeVendingMachine(city, vx, vz, ry, tone, id);
+    buildingColliders.push({ type: 'box', minX: vx - .64, maxX: vx + .64, minZ: vz - .64, maxZ: vz + .64 });
+  }
   onProgress(12, '正在生成街区建筑与楼层立面…');
   await yieldToUI();
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
@@ -652,9 +708,9 @@ export async function createWorld(onProgress = () => {}) {
     for(let rib=0;rib<5;rib++){const rx=x-.3+rib*.15;box(.035,.78,.025,manholeEdge,rx,.54,z-.39,city);}
     buildingColliders.push({ type: 'box', minX: x - .48, maxX: x + .48, minZ: z - .48, maxZ: z + .48 });
   }
-  for (let i = 0; i < 22; i++) {
-    const a = i / 22 * Math.PI * 2, r = 65 + (i % 4) * 5, h = 16 + (i * 7 % 22);
-    box(7, h, 7, detailedSurface('#65777a','concrete',seed+300,.88,.12), Math.sin(a) * r, h / 2, Math.cos(a) * r, city);
+  for (let i = 0; i < 26; i++) {
+    const a = i / 26 * Math.PI * 2, r = 62 + (i % 4) * 6, h = 22 + (i * 7 % 30);
+    box(7, h, 7, getDistantFacadeMaterial(i), Math.sin(a) * r, h / 2, Math.cos(a) * r, city);
     buildingColliders.push({ type: 'box', minX: Math.sin(a) * r - 3.5, maxX: Math.sin(a) * r + 3.5, minZ: Math.cos(a) * r - 3.5, maxZ: Math.cos(a) * r + 3.5 });
   }
   onProgress(78, '正在布置街灯、树木与街道设施…');

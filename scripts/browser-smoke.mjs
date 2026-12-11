@@ -46,7 +46,8 @@ try {
     const saved = enemy.model.root.position.clone();
     const p = game.player.root.position;
     enemy.model.root.position.set(p.x + .42, 0, p.z - 3.05);
-    enemy.model.root.rotation.y = 0;
+    const toPlayer = p.clone().sub(enemy.model.root.position).setY(0).normalize();
+    enemy.model.root.rotation.y = Math.atan2(-toPlayer.x, -toPlayer.z);
     enemy.attack = 0;
     game.__reviewMove = game.moveEnemyToward;
     game.moveEnemyToward = () => {};
@@ -198,6 +199,7 @@ try {
     const label = normal.model.hpText.ctx ? normal.model.hpText.canvas : null;
     const textReady = !!label && normal.model.hpText.texture.image === label;
     normal.hp = original.hp; normal.maxHp = original.maxHp;
+    normal.model.hpFill.visible = normal.model.hpBack.visible = normal.model.hpText.sprite.visible = false;
     const eliteStart = game.enemies.length;
     game.spawnElites(1);
     const elite = game.enemies[game.enemies.length - 1];
@@ -234,11 +236,12 @@ try {
     const boss = game.enemies[game.enemies.length - 1];
     const playerPos = game.player.root.position.clone();
     const forward = new (game.camera.position.constructor)(-Math.sin(game.cameraYaw), 0, -Math.cos(game.cameraYaw));
+    const right = new (game.camera.position.constructor)(Math.cos(game.cameraYaw), 0, -Math.sin(game.cameraYaw));
     const actualSpawn = boss.model.root.position.clone();
     const actualSpawnDelta = actualSpawn.clone().sub(playerPos);
     const actualSpawnDistance = actualSpawnDelta.length();
     const actualSpawnForwardDot = actualSpawnDelta.normalize().dot(forward);
-    boss.model.root.position.copy(playerPos).addScaledVector(forward, 5.5);
+    boss.model.root.position.copy(playerPos).addScaledVector(forward, 5.2).addScaledVector(right, .9);
     boss.model.root.position.y = 0;
     const towardPlayer = playerPos.sub(boss.model.root.position).setY(0).normalize();
     boss.model.root.rotation.y = Math.atan2(-towardPlayer.x, -towardPlayer.z);
