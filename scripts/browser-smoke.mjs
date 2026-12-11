@@ -35,6 +35,28 @@ try {
   await page.evaluate(() => { const { game } = window.__NEON_STREETS_TEST__; game.spawnBladeWave(10, game.swordColor); });
   await page.waitForTimeout(70);
   await page.screenshot({ path: 'artifacts/desktop-blade-wave.png', timeout: 120000 });
+  // Art-review shots: clean rainy night view and a close enemy idle pose so
+  // silhouette and shoulder geometry can be inspected without playing.
+  await page.evaluate(() => document.querySelector('#hud').classList.add('hidden'));
+  await page.screenshot({ path: 'artifacts/desktop-clean.png', timeout: 120000 });
+  await page.evaluate(() => {
+    const { game } = window.__NEON_STREETS_TEST__;
+    const enemy = game.enemies.find(e => !e.dead && !e.boss);
+    if (!enemy) return;
+    const saved = enemy.model.root.position.clone();
+    const p = game.player.root.position;
+    enemy.model.root.position.set(p.x + .5, 0, p.z - 3.2);
+    enemy.model.root.rotation.y = 0;
+    window.__REVIEW_ENEMY_RESTORE__ = { enemy, saved };
+  });
+  await page.waitForTimeout(500);
+  await page.screenshot({ path: 'artifacts/desktop-enemy-idle.png', timeout: 120000 });
+  await page.evaluate(() => {
+    const restore = window.__REVIEW_ENEMY_RESTORE__;
+    if (restore) restore.enemy.model.root.position.copy(restore.saved);
+    delete window.__REVIEW_ENEMY_RESTORE__;
+    document.querySelector('#hud').classList.remove('hidden');
+  });
   await page.locator('#saveBtn').click();
   await page.locator('#saveOverlay:not(.hidden)').waitFor({ state: 'visible' });
   await page.locator('#historyDistrictInput').fill('999');
