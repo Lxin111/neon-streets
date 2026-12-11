@@ -30,9 +30,12 @@ try {
  setLoadingProgress(96.05,'正在分阶段初始化玩家与敌人…');
  startupStage='创建玩家模型和初始敌人';await game.initializeFirstEncounter((ratio,task)=>setLoadingProgress(96.05+ratio*.9,task||'正在初始化战斗… '+Math.round(ratio*100)+'%'));
  await nextFrame();
- setLoadingProgress(97,'正在启动街区与战斗系统…');
- startupStage='后台加载普通敌人扫描模型';
- const modelLoadTask=game.loadRealisticEnemyModel().then(loaded=>{if(!loaded)console.info('真人扫描模型暂不可用，继续使用普通敌人程序模型。');return loaded;}).catch(error=>{console.warn('真人扫描模型后台加载失败，游戏继续运行。',error);return false;});
+ setLoadingProgress(97,'正在载入真人扫描角色…');
+ startupStage='载入普通敌人扫描模型';
+ const modelLoadTask=game.loadRealisticEnemyModel(ratio=>setLoadingProgress(97+ratio*1.8,'正在载入真人扫描角色… '+Math.round(ratio*100)+'%')).then(loaded=>{if(!loaded)console.info('真人扫描模型暂不可用，继续使用普通敌人程序模型。');return loaded;}).catch(error=>{console.warn('真人扫描模型后台加载失败，游戏继续运行。',error);return false;});
+ // Hold the loading screen until the scans are attached, but never let a bad
+ // network block startup forever; the background task keeps running after 8 s.
+ await Promise.race([modelLoadTask,new Promise(resolve=>setTimeout(()=>resolve(false),8000))]);
  await nextFrame();
  setLoadingProgress(99,'正在启动战斗系统与操作控制…');
  startupStage='启动游戏主循环';game.start();

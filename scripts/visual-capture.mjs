@@ -34,7 +34,7 @@ try {
   page.on('console', message => { if (message.type() === 'error') consoleErrors.push(message.text()); });
   await page.goto(baseURL + '?test=1', { waitUntil: 'domcontentloaded', timeout: 60000 });
   await page.locator('#hud:not(.hidden)').waitFor({ state: 'visible', timeout: 120000 });
-  await page.locator('#app canvas:not(#miniMap)').waitFor({ state: 'visible', timeout: 15000 });
+  await page.locator('#app canvas:not(#miniMap)').waitFor({ state: 'visible', timeout: 90000 });
 
   // Force the review conditions: rainy neon night, katana equipped.
   await page.evaluate(() => {
