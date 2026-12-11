@@ -55,7 +55,11 @@ try {
     const scanMeshes = new Set();
     enemy.model.visualRoot?.traverse(o => { if (o.isMesh) scanMeshes.add(o); });
     enemy.model.root.traverse(o => { if (o.isMesh && o.visible && !scanMeshes.has(o)) visibleMeshes.push(o.name || o.type); });
-    window.__REVIEW_ENEMY_RESTORE__ = { enemy, saved, visibleMeshes };
+    // The squad keeps advancing during the earlier screenshots. Hide everyone
+    // else for the close-up so a stray enemy cannot stand inside the camera.
+    const hidden = game.enemies.filter(other => other !== enemy && !other.dead);
+    for (const other of hidden) other.model.root.visible = false;
+    window.__REVIEW_ENEMY_RESTORE__ = { enemy, saved, visibleMeshes, hidden };
   });
   await page.waitForTimeout(250);
   const reviewMeshes = await page.evaluate(() => window.__REVIEW_ENEMY_RESTORE__?.visibleMeshes || []);
@@ -66,6 +70,7 @@ try {
     if (restore) {
       const { game } = window.__NEON_STREETS_TEST__;
       restore.enemy.model.root.position.copy(restore.saved);
+      for (const other of restore.hidden || []) other.model.root.visible = true;
       if (game.__reviewMove) { game.moveEnemyToward = game.__reviewMove; delete game.__reviewMove; }
     }
     delete window.__REVIEW_ENEMY_RESTORE__;
