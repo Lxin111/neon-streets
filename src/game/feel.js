@@ -284,6 +284,14 @@ export class CombatFeel {
     // camera, where its additive cross texture covered most of the screen.
   }
 
+  bossPhase() {
+    this.hitStop = Math.max(this.hitStop, .12);
+    this.trauma = Math.min(1, this.trauma + .85);
+    this.fovKick = Math.max(this.fovKick, 3.2);
+    this.flash('#ff3355', .26);
+    this.hitMarker(true);
+  }
+
   parry(position) {
     const point = position.clone();
     point.y += 1.3;

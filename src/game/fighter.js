@@ -5,6 +5,21 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { clone as cloneSkeleton } from 'three/addons/utils/SkeletonUtils.js';
 const readSaved=(key,fallback)=>{try{const value=localStorage.getItem(key);if(value===null)return fallback;const parsed=JSON.parse(value);if(Array.isArray(fallback)&&!Array.isArray(parsed)){console.warn('存档格式异常，使用默认值：'+key);return fallback;}if(fallback&&typeof fallback==='object'&&!Array.isArray(fallback)&&(parsed===null||typeof parsed!=='object'||Array.isArray(parsed))){console.warn('存档格式异常，使用默认值：'+key);return fallback;}return parsed;}catch(error){console.warn('存档读取失败，使用默认值：'+key,error);return fallback;}};
 const mat=(color,roughness=.55,metalness=0)=>new THREE.MeshStandardMaterial({color,roughness,metalness});
+// A one-time inventory of every emissive material on a rig. Hit flashes and
+// the death dissolve tint these in place, then restore their authored glow.
+function collectEmissiveMaterials(root){
+ const seen=new Set(),list=[];
+ root?.traverse(o=>{
+  if(!o.isMesh||!o.material)return;
+  const materials=Array.isArray(o.material)?o.material:[o.material];
+  for(const material of materials){
+   if(!material||!material.emissive||seen.has(material))continue;
+   seen.add(material);
+   list.push({material,base:material.emissive.clone(),intensity:Number.isFinite(material.emissiveIntensity)?material.emissiveIntensity:1});
+  }
+ });
+ return list;
+}
 function mesh(g,geo,material,pos,rot){const m=new THREE.Mesh(geo,material);m.position.set(...pos);if(rot)m.rotation.set(...rot);m.castShadow=true;m.receiveShadow=true;g.add(m);return m;}
 function capsule(g,r,len,material,pos){return mesh(g,new THREE.CapsuleGeometry(r,len,5,10),material,pos);}
 function organicGeometry(profile,segments=32){
@@ -276,6 +291,18 @@ function makeHulkBoss(scene){
  const collar=new THREE.Mesh(new THREE.TorusGeometry(.25,.035,8,28),armorEdge);collar.rotation.x=Math.PI/2;collar.scale.z=.7;add(collar,root,[0,2.14,-.05]);
  const belt=new THREE.Mesh(new THREE.TorusGeometry(.64,.055,8,30),armorDark);belt.rotation.x=Math.PI/2;belt.scale.z=.58;add(belt,root,[0,1.37,0]);
  const beltBuckle=new THREE.Mesh(new THREE.BoxGeometry(.17,.13,.045),armorEdge);add(beltBuckle,root,[0,1.37,-.438]);
+ // Layered tassets extend the armored silhouette down over the hip gap. The
+ // exposed shorts used to read as a black speedo between chest and thighs.
+ const tasset=(x,y,z,w,h,d,rx,ry,rz,tone=armor)=>{const plate=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),tone);plate.position.set(x,y,z);plate.rotation.set(rx,ry,rz);plate.castShadow=true;plate.receiveShadow=true;root.add(plate);const lame=new THREE.Mesh(new THREE.BoxGeometry(w*1.03,.062,d*1.12),armorLight);lame.position.set(0,h/2-.026,0);lame.castShadow=true;plate.add(lame);const edge=new THREE.Mesh(new THREE.BoxGeometry(w*.82,.018,d*.6),armorEdge);edge.position.set(0,-h/2+.018,-d*.22);plate.add(edge);return plate;};
+ tasset(0,1.16,-.365,.34,.39,.075,.07,0,0);
+ tasset(-.31,1.17,-.3,.3,.36,.07,.05,.24,.14);
+ tasset(.31,1.17,-.3,.3,.36,.07,.05,-.24,-.14);
+ tasset(-.565,1.2,-.02,.075,.35,.38,0,0,.12);
+ tasset(.565,1.2,-.02,.075,.35,.38,0,0,-.12);
+ tasset(0,1.17,.335,.36,.35,.075,-.06,Math.PI,0);
+ for(const [x,y,z] of [[0,1.15,-.408],[-.305,1.16,-.34],[.305,1.16,-.34]]){
+  const vent=new THREE.Mesh(new THREE.BoxGeometry(.048,.15,.014),eye);vent.position.set(x,y,z);vent.rotation.x=.05;root.add(vent);
+ }
  // Thick arms: broad deltoids taper into forearms and oversized fists; pivots remain animation-compatible.
  const armL=new THREE.Group(),armR=new THREE.Group();armL.position.set(-.79,1.82,0);armR.position.set(.79,1.82,0);root.add(armL,armR);
  for(const [g,side] of [[armL,-1],[armR,1]]){
@@ -294,6 +321,9 @@ function makeHulkBoss(scene){
   shape([[-1.27,.12,.12],[-1.36,.16,.14],[-1.43,.2,.17]],skin,g);
   const foot=new THREE.Mesh(new THREE.BoxGeometry(.38,.2,.58),skin);add(foot,g,[0,-1.48,-.13]);
   const shin=new THREE.Mesh(new THREE.CylinderGeometry(.22,.19,.52,12),armor);add(shin,g,[0,-.78,-.02]);
+  const thighPlate=new THREE.Mesh(new THREE.BoxGeometry(.3,.4,.08),armor);thighPlate.position.set(0,-.2,-.18);thighPlate.rotation.x=.05;thighPlate.castShadow=true;g.add(thighPlate);
+  add(new THREE.Mesh(new THREE.BoxGeometry(.32,.07,.09),armorLight),thighPlate,[0,.17,0]);
+  add(new THREE.Mesh(new THREE.BoxGeometry(.032,.16,.014),eye),thighPlate,[0,-.02,-.045]);
   const knee=new THREE.Mesh(new THREE.SphereGeometry(.2,16,12),armor);knee.scale.set(1,.8,.9);add(knee,g,[0,-.56,-.06]);
   add(new THREE.Mesh(new THREE.BoxGeometry(.045,.26,.02),eye),g,[0,-.8,-.2]);
  }
@@ -405,7 +435,16 @@ export class FighterGame{
   this.buildScannedGear(enemy,rig,group);
   // Frame 0 of this scan is a T-pose. T=0.08 already has the arms down by the
   // sides, which makes a believable idle without extra animation data.
-  const walkClip=this.realisticAsset.animations[0];const walkAction=rig.mixer.clipAction(walkClip);const idleClip=walkClip.clone();idleClip.name='Idle_Pose';const idleAction=rig.mixer.clipAction(idleClip);idleAction.play();idleAction.timeScale=0;idleAction.time=.076+((Number(enemy.seed)||0)%5)*.004;rig.actions={idle:idleAction,'brisk walk':walkAction,run:walkAction};rig.activeAction=idleAction;
+  // The scan animation opens with one T-pose key before snapping into the
+  // walk. Replace that opening key so looping does not flash a T-pose.
+  const walkClip=this.realisticAsset.animations[0];
+  for(const track of walkClip.tracks){
+   if(track.times.length>1&&track.times[0]<.06){
+    const size=track.getValueSize();
+    for(let i=0;i<size;i++)track.values[i]=track.values[size+i];
+   }
+  }
+  const walkAction=rig.mixer.clipAction(walkClip);const idleClip=walkClip.clone();idleClip.name='Idle_Pose';const idleAction=rig.mixer.clipAction(idleClip);idleAction.play();idleAction.timeScale=0;idleAction.time=.076+((Number(enemy.seed)||0)%5)*.004;rig.actions={idle:idleAction,'brisk walk':walkAction,run:walkAction};rig.activeAction=idleAction;
  }
  buildScannedGear(enemy,rig,group){
   const look=rig.look,root=rig.root;
@@ -763,7 +802,53 @@ releaseWave(){if(this.swordCharge<3){this.onToast?.('剑气蓄力 '+this.swordCh
  clearScreen(){if(this.swordCharge<3){this.onToast?.('清屏能量未满：先完成三次斩击');return;}this.swordCharge=0;for(const e of this.enemies){if(!e.dead)this.damageEnemy(e,9999);}this.hp=this.maxHp;this.burst(this.player.root.position,this.swordColor,36);this.onToast?.('奥义·万象归斩！全屏清除，生命回满');this.updateUI();}
  hitImpact(position,color){const center=position.clone().add(new THREE.Vector3(0,1.25,0));const ring=new THREE.Mesh(new THREE.TorusGeometry(.28,.035,6,20),new THREE.MeshBasicMaterial({color,transparent:true,opacity:.95,blending:THREE.AdditiveBlending,depthWrite:false}));ring.position.copy(center);ring.quaternion.setFromUnitVectors(new THREE.Vector3(0,0,1),new THREE.Vector3(.25,.55,1).normalize());this.scene.add(ring);this.particles.push({mesh:ring,vel:new THREE.Vector3(0,.8,0),life:.22});this.burst(center,color,10);}
   burst(position,color,count){for(let i=0;i<count;i++){const m=new THREE.Mesh(new THREE.SphereGeometry(.035+Math.random()*.055,6,6),new THREE.MeshBasicMaterial({color,transparent:true}));m.position.copy(position);this.scene.add(m);this.particles.push({mesh:m,vel:new THREE.Vector3((Math.random()-.5)*12,Math.random()*9,(Math.random()-.5)*12),life:.8});}}
- damageEnemy(e,damage){this.audio.play('hit');const impactColor=this.activeWeapon==='solar'?'#ffd45c':this.activeWeapon==='demon'?'#b86cff':this.activeWeapon==='ak'?'#ffb347':this.swordColor;this.hitImpact(e.model.root.position,impactColor);if(e.boss&&e.weakpointOpen)damage*=1.5;const crit=Math.random()<.1+(this.critBonus||0)+(this.skillCritBonus||0);damage=Math.round(damage*(crit?2+(this.critDamageBonus||0):1)*(1+(this.skillAttackBonus||0)));e.hp=Math.max(0,e.hp-damage);setHealthDisplay(e.model,e.hp,e.maxHp,e.elite?1.28:.94);const killed=e.hp<=0;this.feel?.enemyHit(e.model.root.position,damage,crit,killed);if(crit)this.audio.play('crit');if(e.boss)this.onBoss?.({hp:Math.max(0,e.hp),maxHp:e.maxHp,show:e.hp>0,phase:e.enraged?2:1,weakpoint:!!e.weakpointOpen});if(e.hp<=0&&!e.dead){e.dead=true;e.deathTime=.85;this.audio.play('kill');if(e.model.mixer)e.model.mixer.stopAllAction();if(e.boss){this.unlockAchievement('boss_'+(e.bossType||0),'Boss终结者','击败一名区域Boss',60);this.bossActive=false;this.onBoss?.({hp:0,maxHp:e.maxHp,show:false});const forward=new THREE.Vector3(-Math.sin(this.cameraYaw),0,-Math.cos(this.cameraYaw));const drop=this.player.root.position.clone().addScaledVector(forward,2.4);if((e.bossType||0)===0){this.spawnChest(drop);this.onToast?.('赛博暴君黄金宝箱已掉落！靠近后按 E 开启');}else{this.spawnCoreDrop(e.bossType||0,drop);this.onToast?.(['','黑蜘蛛核心已掉落！靠近后按 E 拾取','裂地核心已掉落！靠近后按 E 拾取','虚空核心已掉落！靠近后按 E 拾取'][e.bossType]||'BOSS 核心已掉落！靠近后按 E 拾取');}}this.xp+=20;let levelsGained=0;while(this.xp>=100){this.xp-=100;this.level++;this.maxHp+=5;this.hp=Math.min(this.maxHp,this.hp+10);this.attackMultiplier*=1.02;this.skillPoints=(this.skillPoints||0)+1;this.baseAttack=Math.round((15+this.cores.reduce((a,c)=>a+c.attack,0))*this.attackMultiplier);levelsGained++;}localStorage.setItem('ns_level',String(this.level));localStorage.setItem('ns_xp',String(this.xp));if(levelsGained)this.onToast?.('等级提升至 LV.'+String(this.level).padStart(2,'0')+' · 生命上限 +5 · 攻击 +2%');this.kills++;localStorage.setItem('ns_kills',this.kills);this.trackQuest('kills');this.markBestiarySeen(e);this.checkAchievements();this.checkExpandedAchievements('kills',this.kills);if(e.elite){this.eliteKills=(this.eliteKills||0)+1;localStorage.setItem('ns_elite_kills',this.eliteKills);this.checkExpandedAchievements('elites',this.eliteKills);}if(e.boss){this.trackQuest('bosses');this.bossKills=(this.bossKills||0)+1;localStorage.setItem('ns_boss_kills',this.bossKills);this.checkExpandedAchievements('bosses',this.bossKills);}this.rollBuff();this.saveCampaign();this.burst(e.model.root.position,this.swordColor,8);}}
+ // White-hot impact flash on the actual rig materials. This reads much more
+ // strongly than a floating spark alone, especially against the dark street.
+ flashEnemy(e,color,killed=false){
+  if(!e?.model?.root)return;
+  e.flashMats??=collectEmissiveMaterials(e.model.root);
+  if(!e.flashMats.length)return;
+  e.flashTime=killed?.42:.12;
+  e.flashTint??=new THREE.Color();
+  e.flashTint.set(color||'#d7f6ff');
+  for(const entry of e.flashMats){
+   entry.material.emissive.copy(entry.base).lerp(e.flashTint,killed?.72:.5);
+   entry.material.emissiveIntensity=Math.max(entry.intensity,killed?1.35:.9);
+  }
+ }
+ // Cyberpunk death beat: an expanding ground ring, a burst of bright shards
+ // and a fading energy tint on the falling body. The corpse still plays its
+ // physical collapse underneath, so the effect sells impact instead of hiding it.
+ deathDissolve(e){
+  const root=e.model.root,origin=root.position.clone();
+  const accent=e.model.look?.accent||(e.elite?'#ffc45e':'#58f3ff');
+  e.deathMats=e.flashMats||collectEmissiveMaterials(root);
+  e.deathTint??=new THREE.Color();
+  e.deathTint.set(accent);
+  const ring=new THREE.Mesh(new THREE.TorusGeometry(.62,.045,6,32),new THREE.MeshBasicMaterial({color:accent,transparent:true,opacity:.92,blending:THREE.AdditiveBlending,depthWrite:false}));
+  ring.rotation.x=Math.PI/2;ring.position.set(origin.x,.1,origin.z);this.scene.add(ring);
+  this.particles.push({mesh:ring,vel:new THREE.Vector3(),life:.55,maxLife:.55,expand:7.5,fade:true,baseOpacity:.92,gravity:0});
+  for(let i=0;i<20;i++){
+   const life=.5+Math.random()*.35;
+   const shard=new THREE.Mesh(new THREE.TetrahedronGeometry(.03+Math.random()*.045),new THREE.MeshBasicMaterial({color:i%4===0?'#eaffff':accent,transparent:true,opacity:.95,blending:THREE.AdditiveBlending,depthWrite:false}));
+   shard.position.set(origin.x+(Math.random()-.5)*.55,origin.y+.35+Math.random()*1.35,origin.z+(Math.random()-.5)*.55);
+   this.scene.add(shard);
+   this.particles.push({mesh:shard,vel:new THREE.Vector3((Math.random()-.5)*4.2,1.4+Math.random()*3.4,(Math.random()-.5)*4.2),life,maxLife:life,gravity:4.5,spin:new THREE.Vector3((Math.random()-.5)*16,(Math.random()-.5)*16,(Math.random()-.5)*16),fade:true,baseOpacity:.95});
+  }
+ }
+ // Boss phase change gets a proper cinematic beat: camera punch, a bright
+ // ground ring and an expanding energy shell around the body.
+ bossPhaseBurst(e){
+  const p=e.model.root.position.clone(),color=e.bossType===0?'#ff5566':e.bossType===2?'#9bd8ff':'#b87aff';
+  const ring=new THREE.Mesh(new THREE.TorusGeometry(.85,.06,8,40),new THREE.MeshBasicMaterial({color,transparent:true,opacity:.9,blending:THREE.AdditiveBlending,depthWrite:false}));
+  ring.rotation.x=Math.PI/2;ring.position.set(p.x,.12,p.z);this.scene.add(ring);
+  this.particles.push({mesh:ring,vel:new THREE.Vector3(),life:.7,maxLife:.7,expand:7.5,fade:true,baseOpacity:.9,gravity:0});
+  const shell=new THREE.Mesh(new THREE.CylinderGeometry(.95,1.15,3.4,28,1,true),new THREE.MeshBasicMaterial({color,transparent:true,opacity:.3,blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide}));
+  shell.position.set(p.x,1.7,p.z);this.scene.add(shell);
+  this.particles.push({mesh:shell,vel:new THREE.Vector3(0,.4,0),life:.55,maxLife:.55,expand:1.9,fade:true,baseOpacity:.3,gravity:0});
+  this.burst(p.clone().add(new THREE.Vector3(0,1.4,0)),color,26);
+ }
+ damageEnemy(e,damage){this.audio.play('hit');const impactColor=this.activeWeapon==='solar'?'#ffd45c':this.activeWeapon==='demon'?'#b86cff':this.activeWeapon==='ak'?'#ffb347':this.swordColor;this.hitImpact(e.model.root.position,impactColor);if(e.boss&&e.weakpointOpen)damage*=1.5;const crit=Math.random()<.1+(this.critBonus||0)+(this.skillCritBonus||0);damage=Math.round(damage*(crit?2+(this.critDamageBonus||0):1)*(1+(this.skillAttackBonus||0)));e.hp=Math.max(0,e.hp-damage);setHealthDisplay(e.model,e.hp,e.maxHp,e.elite?1.28:.94);const killed=e.hp<=0;this.feel?.enemyHit(e.model.root.position,damage,crit,killed);this.flashEnemy(e,impactColor,killed);if(crit)this.audio.play('crit');if(e.boss)this.onBoss?.({hp:Math.max(0,e.hp),maxHp:e.maxHp,show:e.hp>0,phase:e.enraged?2:1,weakpoint:!!e.weakpointOpen});if(e.hp<=0&&!e.dead){e.dead=true;e.deathTime=.85;this.deathDissolve(e);this.audio.play('kill');if(e.model.mixer)e.model.mixer.stopAllAction();if(e.boss){this.unlockAchievement('boss_'+(e.bossType||0),'Boss终结者','击败一名区域Boss',60);this.bossActive=false;this.onBoss?.({hp:0,maxHp:e.maxHp,show:false});const forward=new THREE.Vector3(-Math.sin(this.cameraYaw),0,-Math.cos(this.cameraYaw));const drop=this.player.root.position.clone().addScaledVector(forward,2.4);if((e.bossType||0)===0){this.spawnChest(drop);this.onToast?.('赛博暴君黄金宝箱已掉落！靠近后按 E 开启');}else{this.spawnCoreDrop(e.bossType||0,drop);this.onToast?.(['','黑蜘蛛核心已掉落！靠近后按 E 拾取','裂地核心已掉落！靠近后按 E 拾取','虚空核心已掉落！靠近后按 E 拾取'][e.bossType]||'BOSS 核心已掉落！靠近后按 E 拾取');}}this.xp+=20;let levelsGained=0;while(this.xp>=100){this.xp-=100;this.level++;this.maxHp+=5;this.hp=Math.min(this.maxHp,this.hp+10);this.attackMultiplier*=1.02;this.skillPoints=(this.skillPoints||0)+1;this.baseAttack=Math.round((15+this.cores.reduce((a,c)=>a+c.attack,0))*this.attackMultiplier);levelsGained++;}localStorage.setItem('ns_level',String(this.level));localStorage.setItem('ns_xp',String(this.xp));if(levelsGained)this.onToast?.('等级提升至 LV.'+String(this.level).padStart(2,'0')+' · 生命上限 +5 · 攻击 +2%');this.kills++;localStorage.setItem('ns_kills',this.kills);this.trackQuest('kills');this.markBestiarySeen(e);this.checkAchievements();this.checkExpandedAchievements('kills',this.kills);if(e.elite){this.eliteKills=(this.eliteKills||0)+1;localStorage.setItem('ns_elite_kills',this.eliteKills);this.checkExpandedAchievements('elites',this.eliteKills);}if(e.boss){this.trackQuest('bosses');this.bossKills=(this.bossKills||0)+1;localStorage.setItem('ns_boss_kills',this.bossKills);this.checkExpandedAchievements('bosses',this.bossKills);}this.rollBuff();this.saveCampaign();this.burst(e.model.root.position,this.swordColor,8);}}
  markBestiarySeen(e){const id=e.boss?['hulk','spider','colossus','reaper'][e.bossType||0]:e.elite?'elite':e.ranged?'shooter':'street';if(!this.bestiarySeen.includes(id)){this.bestiarySeen.push(id);this.saveCampaign();}}
  getAchievementCatalog(){
   const tracks=[
@@ -864,7 +949,7 @@ initMinimap(){
     node.title=item.enemy.boss?'BOSS':'敌人';
   }
  }
-  updateEnemy(e,dt){if(e.boss&&e.bossType===0){
+  updateEnemy(e,dt){if(e.flashTime>0){e.flashTime=Math.max(0,e.flashTime-dt);if(e.flashTime<=0&&e.flashMats&&!e.dead)for(const entry of e.flashMats){entry.material.emissive.copy(entry.base);entry.material.emissiveIntensity=entry.intensity;}}if(e.boss&&e.bossType===0){
    const root=e.model?.root,playerRoot=this.player?.root,finiteVec=v=>!!v&&Number.isFinite(v.x)&&Number.isFinite(v.y)&&Number.isFinite(v.z);
    if(root&&playerRoot){
     root.updateMatrixWorld(true);
@@ -877,7 +962,7 @@ initMinimap(){
      hulkDiagnosticCode('HULK_POSITION_RECOVERED',{position:root.position.toArray(),playerPosition:playerRoot.position.toArray()});
     }
    }
-   const now=performance.now();e.hulkWatchStart??=now;if(now-e.hulkWatchStart<20000&&now-(e.hulkWatchAt||0)>=500){e.hulkWatchAt=now;const p=this.player.root.position,world=root?.getWorldPosition(new THREE.Vector3())||new THREE.Vector3(NaN,NaN,NaN),state={elapsedMs:Math.round(now-e.hulkWatchStart),hp:e.hp,maxHp:e.maxHp,dead:!!e.dead,inEnemies:this.enemies.includes(e),rootVisible:root?.visible,parent:root?.parent?.type||null,sceneAttached:root?.parent===this.scene,position:{x:+world.x.toFixed(2),y:+world.y.toFixed(2),z:+world.z.toFixed(2)},distance:+world.distanceTo(p).toFixed(2),meshVisible:0,meshTotal:0};root?.traverse(o=>{if(o.isMesh){state.meshTotal++;if(o.visible)state.meshVisible++;}});hulkDiagnosticCode('HULK_RUNTIME_STATE',state);if(e.dead)hulkDiagnosticCode('HULK_BOSS_MARKED_DEAD',state);if(!root?.parent)hulkDiagnosticCode('HULK_RUNTIME_DETACHED',state);if(root&&!root.visible)hulkDiagnosticCode('HULK_RUNTIME_HIDDEN',state);}}if(e.dead){if(e.boss&&e.bossType===0)hulkDiagnosticCode('HULK_DEATH_ANIMATION',{hp:e.hp,deathTime:e.deathTime,position:e.model.root.position.toArray()});const rig=e.model;e.deathTime=Math.max(0,(e.deathTime??.85)-dt);if(rig.bones){if(rig.bones.upperarmR)rig.bones.upperarmR.rotation.z-=dt*1.5;if(rig.bones.upperarmL)rig.bones.upperarmL.rotation.z+=dt*1.5;if(rig.bones.lowerarmR)rig.bones.lowerarmR.rotation.x-=dt*.8;}rig.root.rotation.z=THREE.MathUtils.damp(rig.root.rotation.z,.95,4,dt);rig.root.position.y=Math.max(-.45,rig.root.position.y-dt*.55);if(e.deathTime<=0)rig.root.visible=false;return;}const m=e.model.root,p=this.player.root;
+   const now=performance.now();e.hulkWatchStart??=now;if(now-e.hulkWatchStart<20000&&now-(e.hulkWatchAt||0)>=500){e.hulkWatchAt=now;const p=this.player.root.position,world=root?.getWorldPosition(new THREE.Vector3())||new THREE.Vector3(NaN,NaN,NaN),state={elapsedMs:Math.round(now-e.hulkWatchStart),hp:e.hp,maxHp:e.maxHp,dead:!!e.dead,inEnemies:this.enemies.includes(e),rootVisible:root?.visible,parent:root?.parent?.type||null,sceneAttached:root?.parent===this.scene,position:{x:+world.x.toFixed(2),y:+world.y.toFixed(2),z:+world.z.toFixed(2)},distance:+world.distanceTo(p).toFixed(2),meshVisible:0,meshTotal:0};root?.traverse(o=>{if(o.isMesh){state.meshTotal++;if(o.visible)state.meshVisible++;}});hulkDiagnosticCode('HULK_RUNTIME_STATE',state);if(e.dead)hulkDiagnosticCode('HULK_BOSS_MARKED_DEAD',state);if(!root?.parent)hulkDiagnosticCode('HULK_RUNTIME_DETACHED',state);if(root&&!root.visible)hulkDiagnosticCode('HULK_RUNTIME_HIDDEN',state);}}if(e.dead){if(e.boss&&e.bossType===0)hulkDiagnosticCode('HULK_DEATH_ANIMATION',{hp:e.hp,deathTime:e.deathTime,position:e.model.root.position.toArray()});const rig=e.model;e.deathTime=Math.max(0,(e.deathTime??.85)-dt);if(rig.bones){if(rig.bones.upperarmR)rig.bones.upperarmR.rotation.z-=dt*1.5;if(rig.bones.upperarmL)rig.bones.upperarmL.rotation.z+=dt*1.5;if(rig.bones.lowerarmR)rig.bones.lowerarmR.rotation.x-=dt*.8;}rig.root.rotation.z=THREE.MathUtils.damp(rig.root.rotation.z,.95,4,dt);rig.root.position.y=Math.max(-.45,rig.root.position.y-dt*.55);if(e.deathMats&&e.deathTint&&e.deathTime>0){const k=e.deathTime/.85;for(const entry of e.deathMats){entry.material.emissive.copy(entry.base).lerp(e.deathTint,k*.7);entry.material.emissiveIntensity=Math.max(entry.intensity,.7+1.4*k);}}else if(e.deathTime<=0){e.deathMats=null;}if(e.deathTime<=0)rig.root.visible=false;return;}const m=e.model.root,p=this.player.root;
    if(e.boss&&e.bossType===0&&(!Number.isFinite(m.position.x)||!Number.isFinite(m.position.y)||!Number.isFinite(m.position.z)||!Number.isFinite(p.position.x)||!Number.isFinite(p.position.y)||!Number.isFinite(p.position.z))){m.position.set(Number.isFinite(p.position.x)?p.position.x:0,0,(Number.isFinite(p.position.z)?p.position.z:5)-9);p.position.set(Number.isFinite(p.position.x)?p.position.x:0,0,Number.isFinite(p.position.z)?p.position.z:5);}
    const delta=p.position.clone().sub(m.position),dist=delta.length(),rig=e.model,phase=performance.now()*.001+(Number(e.seed)||0)*.73;
    if(e.boss&&e.bossType===0&&(!Number.isFinite(dist)||!Number.isFinite(delta.x)||!Number.isFinite(delta.z))){hulkDiagnosticCode('HULK_INVALID_BOSS_VECTOR',{player:p.position.toArray(),boss:m.position.toArray(),delta:delta.toArray(),dist,dt});m.position.set(p.position.x,0,p.position.z-9);return;}if(e.boss&&e.bossType===0){if(rig.root.parent!==this.scene)this.scene.add(rig.root);rig.root.visible=true;rig.root.traverse(o=>{if(o.isMesh){o.visible=true;o.frustumCulled=false;if(o.material){const materials=Array.isArray(o.material)?o.material:[o.material];for(const material of materials){if(material.side!==THREE.DoubleSide){material.side=THREE.DoubleSide;material.needsUpdate=true;}}}}});}if(rig.mixer){rig.mixer.update(dt);const desired=dist>1.7?(dist>8?'run':'brisk walk'):'idle';const next=rig.actions?.[desired]||rig.actions?.idle;if(next&&next!==rig.activeAction){rig.activeAction?.fadeOut(.22);next.reset().fadeIn(.22).play();if(desired!=='idle')next.time=.08;rig.activeAction=next;}if(next===rig.actions?.idle){next.paused=false;next.timeScale=0;next.time=.078+Math.sin(phase*1.25)*.004;}else if(next){next.paused=false;next.timeScale=desired==='run'?1.38:1;}}e.swingTime=Math.max(0,(e.swingTime||0)-dt);if(rig.bones){const swing=e.swingTime>0?Math.sin((.36-e.swingTime)/.36*Math.PI):0,breath=Math.sin(phase*1.35)*.025;if(rig.bones.upperarmR)rig.bones.upperarmR.rotation.x+=(e.ranged?-.72: -swing*1.48)+breath;if(rig.bones.lowerarmR)rig.bones.lowerarmR.rotation.x+=(e.ranged?1.08:-swing*.52);if(rig.bones.upperarmL)rig.bones.upperarmL.rotation.x+=(e.ranged?-.66: swing*.22)+breath*.7;if(rig.bones.lowerarmL&&e.ranged)rig.bones.lowerarmL.rotation.x+=.32;if(rig.bones.upperlegR&&dist<1.7)rig.bones.upperlegR.rotation.x+=Math.sin(phase)*.025;if(rig.bones.upperlegL&&dist<1.7)rig.bones.upperlegL.rotation.x-=Math.sin(phase)*.025;}e.attack-=dt;e.stun=Math.max(0,e.stun-dt);rig.anim+=dt*(e.navBlocked?1.5:dist>2?7:2.2);const stride=Math.sin(rig.anim)*.52;rig.legL.rotation.x=dist>1.7&&!e.navBlocked?stride:Math.sin(phase)*.035;rig.legR.rotation.x=dist>1.7&&!e.navBlocked?-stride:Math.sin(phase+1.2)*.035;rig.root.position.y=Math.abs(Math.sin(phase*1.7))*.025;if(e.stun>0&&!e.boss){e.hitPending=0;rig.armR.rotation.x=THREE.MathUtils.damp(rig.armR.rotation.x,-.5,7,dt);rig.armL.rotation.x=THREE.MathUtils.damp(rig.armL.rotation.x,-.35,7,dt);if(rig.gear)this.updateScannedGear(e);return;}if(e.hitPending>0){e.hitPending=Math.max(0,e.hitPending-dt);if(e.hitPending<=0){e.hitPending=0;if(!e.dead&&m.position.distanceTo(p.position)<2.5)this.damagePlayerFromMelee(e);}}if(e.boss){this.updateBossEnemy(e,dt,delta,dist,phase);return;}if(e.ranged){m.rotation.y=Math.atan2(-delta.x,-delta.z);rig.armR.rotation.x=THREE.MathUtils.damp(rig.armR.rotation.x,-1.05,5,dt);rig.armL.rotation.x=THREE.MathUtils.damp(rig.armL.rotation.x,-.72,5,dt);if(dist>7){delta.normalize();this.moveEnemyToward(e,delta.clone().normalize().multiplyScalar(Math.min(1.5*dt,dist-6)),e.elite?.78:.42);}if(e.attack<=0&&dist<19){e.attack=2.3+Math.random();rig.armR.rotation.x=-1.42;rig.armR.rotation.z=-.08;this.fireBullet(e);this.onToast?.('敌方射手开火！');}}else if(dist>1.65){delta.normalize();this.moveEnemyToward(e,delta.clone().normalize().multiplyScalar(Math.min(2.1*dt,dist-1.3)),e.elite?.78:.42);m.rotation.y=Math.atan2(-delta.x,-delta.z);rig.armR.rotation.x=THREE.MathUtils.damp(rig.armR.rotation.x,-.18+Math.sin(phase*1.8)*.12,5,dt);rig.armL.rotation.x=THREE.MathUtils.damp(rig.armL.rotation.x,-.12+Math.sin(phase*1.8+1)*.12,5,dt);}else if(e.attack<=0){e.attack=1.4;e.swingTime=.36;e.hitPending=.2;rig.armR.rotation.x=-2.05;rig.armR.rotation.z=-.16;rig.armL.rotation.x=.35;}if(rig.gear)this.updateScannedGear(e);}
@@ -977,7 +1062,7 @@ initMinimap(){
  updateBossEnemy(e,dt,delta,dist,phase){
   const root=e.model.root,rig=e.model;root.rotation.y=Math.atan2(-delta.x,-delta.z);
   const ratio=e.hp/Math.max(1,e.maxHp);
-  if(ratio<=.5&&!e.enraged){e.enraged=true;e.phase=2;e.attack=Math.min(e.attack,.65);if(e.bossType!==0)root.scale.multiplyScalar(1.04);for(const light of rig.bossLights||[])light.intensity*=1.35;this.onToast?.('BOSS进入第二阶段！攻击更加猛烈，弱点暴露窗口缩短！');}
+  if(ratio<=.5&&!e.enraged){e.enraged=true;e.phase=2;e.attack=Math.min(e.attack,.65);if(e.bossType!==0)root.scale.multiplyScalar(1.04);for(const light of rig.bossLights||[])light.intensity*=1.35;this.feel?.bossPhase();this.bossPhaseBurst(e);this.onToast?.('BOSS进入第二阶段！攻击更加猛烈，弱点暴露窗口缩短！');}
   const playerSpeed=(this.buff==='狂暴'?7.4:5.2)*(this.keys.ShiftLeft||this.keys.ShiftRight?1.45:1)*(this.poisonTime>0?.5:1)*(1+(this.moveBonus||0)+(this.skillMoveBonus||0)),bossSpeed=playerSpeed*.75;
   const stop=e.spider?4.8:e.bossType===0?3.8:2.8,toward=delta.clone().setY(0);
   // Boss holds its attack distance instead of orbiting and reversing around the player.
@@ -1022,6 +1107,6 @@ initMinimap(){
  fireBullet(e){const start=e.model.gun?e.model.gun.getWorldPosition(new THREE.Vector3()).add(new THREE.Vector3(0,.02,-.32)):e.model.root.position.clone().add(new THREE.Vector3(0,1.35,0)),target=this.player.root.position.clone().add(new THREE.Vector3(0,1.1,0)),dir=target.sub(start).normalize(),b=new THREE.Mesh(new THREE.SphereGeometry(.075,8,8),mat('#ffb45d',.25,.6));b.position.copy(start);b.material.emissive=new THREE.Color('#ff6b24');b.material.emissiveIntensity=1.5;this.scene.add(b);this.bullets.push({mesh:b,vel:dir.multiplyScalar(13),life:3,source:e,damage:e.boss?22*(e.damageMultiplier||1)*(e.enraged?1.25:1):e.elite?16:12});}
  updateBullets(dt){for(let i=this.bullets.length-1;i>=0;i--){const b=this.bullets[i];b.life-=dt;b.mesh.position.addScaledVector(b.vel,dt);if(b.life<=0){this.scene.remove(b.mesh);this.bullets.splice(i,1);continue;}const to=this.player.root.position.clone().add(new THREE.Vector3(0,1.1,0)).sub(b.mesh.position);if(to.length()<.65){if(this.parryWindow>0){b.vel.copy(new THREE.Vector3(0,0,-1).applyQuaternion(this.player.root.quaternion).multiplyScalar(23));b.source=null;this.parryWindow=0;this.audio.play('parry');this.feel?.parry(b.mesh.position);this.onToast?.('完美弹反！');continue;}if(this.block||this.buff==='无敌'||this.buff==='霸体'||this.invuln>0){if(this.block){this.audio.play('block');this.feel?.block(b.mesh.position);}this.scene.remove(b.mesh);this.bullets.splice(i,1);continue;}if(b.web){if(Math.random()<.5&&!(this.poisonImmune>0)){this.poisonTime=8;this.onToast?.('蛛网毒素侵蚀：攻速与移速降低50%！');}else this.onToast?.('蛛网命中！');}const damage=b.damage||(b.web?16:12);this.hp=Math.max(0,this.hp-damage);this.invuln=Math.max(this.invuln,.45);this.audio.play('hurt');this.feel?.playerHit(damage);this.scene.remove(b.mesh);this.bullets.splice(i,1);continue;}if(!b.source){for(const e of this.enemies){if(!e.dead&&b.mesh.position.distanceTo(e.model.root.position.clone().add(new THREE.Vector3(0,1,0)))<.6){this.damageEnemy(e,35);this.scene.remove(b.mesh);this.bullets.splice(i,1);break;}}}}}
  updateWaves(dt){for(let i=this.waves.length-1;i>=0;i--){const w=this.waves[i];w.life-=dt;w.group.position.addScaledVector(w.dir,w.speed*dt);const growth=1+(.18*(1-w.life));if(w.baseScale)w.group.scale.copy(w.baseScale).multiplyScalar(growth);else w.group.scale.setScalar(growth);w.group.rotation.z+=(w.spin??1.4)*dt;const fade=Math.min(1,w.life/.3);w.group.traverse(o=>{if(o.isMesh&&o.userData.baseOpacity!==undefined)o.material.opacity=o.userData.baseOpacity*fade;});for(const e of this.enemies){if(e.dead||w.hit.has(e))continue;const d=e.model.root.position.distanceTo(w.group.position);if(d<2.2){w.hit.add(e);this.damageEnemy(e,(w.damage??90)*(this.unlockedSkills?.includes('ki')?1.25:1));e.stun=1;}}if(w.life<=0){this.scene.remove(w.group);this.waves.splice(i,1);}}}
- updateParticles(dt){for(let i=this.particles.length-1;i>=0;i--){const p=this.particles[i];p.life-=dt;p.mesh.position.addScaledVector(p.vel,dt);p.vel.y-=8*dt;p.mesh.scale.multiplyScalar(.97);if(p.life<=0){this.scene.remove(p.mesh);this.particles.splice(i,1);}}}
+ updateParticles(dt){for(let i=this.particles.length-1;i>=0;i--){const p=this.particles[i];p.life-=dt;const gravity=p.gravity??8;p.mesh.position.addScaledVector(p.vel,dt);p.vel.y-=gravity*dt;if(p.spin){p.mesh.rotation.x+=p.spin.x*dt;p.mesh.rotation.y+=p.spin.y*dt;p.mesh.rotation.z+=p.spin.z*dt;}if(p.expand)p.mesh.scale.addScalar(p.expand*dt);else p.mesh.scale.multiplyScalar(.97);if(p.fade&&p.mesh.material){const maximum=p.maxLife??.8;p.mesh.material.opacity=Math.max(0,p.life/maximum)*(p.baseOpacity??.9);}if(p.life<=0){this.scene.remove(p.mesh);this.particles.splice(i,1);}}}
 }
 export {SWORDS};

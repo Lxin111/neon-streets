@@ -480,18 +480,19 @@ function makeStreetLamp(group,x,z){
   const pole=new THREE.Mesh(new THREE.CylinderGeometry(.055,.085,4.6,10),metal);
   pole.position.set(x,2.3,z);pole.castShadow=true;group.add(pole);
   box(.95,.09,.1,metal,x+.38,4.42,z,group);box(.42,.14,.3,glow,x+.76,4.3,z,group);
-  const halo=new THREE.Sprite(new THREE.SpriteMaterial({map:getLampGlowTexture(),color:'#6fe4ff',transparent:true,opacity:.42,blending:THREE.AdditiveBlending,depthWrite:false}));
-  halo.position.set(x+.76,4.3,z);halo.scale.set(1.75,1.75,1);group.add(halo);
+  const halo=new THREE.Sprite(new THREE.SpriteMaterial({map:getLampGlowTexture(),color:'#6fe4ff',transparent:true,opacity:.34,blending:THREE.AdditiveBlending,depthWrite:false}));
+  halo.position.set(x+.76,4.3,z);halo.scale.set(1.38,1.38,1);group.add(halo);
   const light=new THREE.PointLight('#42dfff',15,12,2);light.position.set(x+.76,4.05,z);group.add(light);
 }
 // --- Street life: hover traffic, a rooftop surveillance hologram and curb furniture ---
 function makeHoverCar(color,accent,seed=1){
   const group=new THREE.Group();
-  const shell=new THREE.MeshStandardMaterial({color,roughness:.3,metalness:.72});
-  const glass=new THREE.MeshStandardMaterial({color:'#081018',roughness:.12,metalness:.62,emissive:'#0a2533',emissiveIntensity:.45});
-  const dark=new THREE.MeshStandardMaterial({color:'#0a0e12',roughness:.5,metalness:.5});
-  const headMat=new THREE.MeshBasicMaterial({color:accent,toneMapped:false});
+  const shell=new THREE.MeshStandardMaterial({color,roughness:.34,metalness:.58,emissive:color,emissiveIntensity:.16});
+  const glass=new THREE.MeshStandardMaterial({color:'#10202a',roughness:.16,metalness:.55,emissive:'#155a70',emissiveIntensity:.8});
+  const dark=new THREE.MeshStandardMaterial({color:'#1b242b',roughness:.48,metalness:.5});
+  const headMat=new THREE.MeshBasicMaterial({color:'#eafcff',toneMapped:false});
   const tailMat=new THREE.MeshBasicMaterial({color:'#ff3355',toneMapped:false});
+  const stripMat=new THREE.MeshBasicMaterial({color:accent,toneMapped:false});
   const body=new THREE.Mesh(new THREE.BoxGeometry(.92,.3,1.86),shell);group.add(body);
   const belly=new THREE.Mesh(new THREE.BoxGeometry(.66,.16,1.28),dark);belly.position.y=-.2;group.add(belly);
   const canopy=new THREE.Mesh(new THREE.BoxGeometry(.66,.26,.78),glass);canopy.position.set(0,.24,.12);group.add(canopy);
@@ -500,10 +501,20 @@ function makeHoverCar(color,accent,seed=1){
     const pod=new THREE.Mesh(new THREE.BoxGeometry(.22,.16,1.15),shell);pod.position.set(side*.58,-.1,.08);group.add(pod);
     const fin=new THREE.Mesh(new THREE.BoxGeometry(.06,.28,.44),shell);fin.position.set(side*.5,.06,.78);fin.rotation.z=side*.18;group.add(fin);
     const tail=new THREE.Mesh(new THREE.BoxGeometry(.16,.06,.05),tailMat);tail.position.set(side*.3,.02,1.02);group.add(tail);
+    // Bright side rails and pod lights keep the dark chassis legible against
+    // the sky; without them the car read as a floating black lump at distance.
+    const rail=new THREE.Mesh(new THREE.BoxGeometry(.016,.016,1.5),stripMat);rail.position.set(side*.468,.03,.08);group.add(rail);
+    const podLight=new THREE.Mesh(new THREE.BoxGeometry(.02,.035,.72),stripMat);podLight.position.set(side*.695,-.12,.05);group.add(podLight);
   }
-  const headBar=new THREE.Mesh(new THREE.BoxGeometry(.72,.055,.06),headMat);headBar.position.set(0,.02,-1.245);group.add(headBar);
-  const headGlow=new THREE.Sprite(new THREE.SpriteMaterial({map:getLampGlowTexture(),color:accent,transparent:true,opacity:.42,blending:THREE.AdditiveBlending,depthWrite:false}));headGlow.position.set(0,.04,-1.34);headGlow.scale.set(1.5,1.5,1);group.add(headGlow);
-  const rearGlow=new THREE.Sprite(new THREE.SpriteMaterial({map:getLampGlowTexture(),color:'#ff3355',transparent:true,opacity:.5,blending:THREE.AdditiveBlending,depthWrite:false}));rearGlow.position.set(0,.04,1.08);rearGlow.scale.set(1.7,1.7,1);group.add(rearGlow);
+  const headBar=new THREE.Mesh(new THREE.BoxGeometry(.56,.05,.06),headMat);headBar.position.set(0,.03,-1.245);group.add(headBar);
+  const headGlow=new THREE.Sprite(new THREE.SpriteMaterial({map:getLampGlowTexture(),color:'#c8fbff',transparent:true,opacity:.3,blending:THREE.AdditiveBlending,depthWrite:false}));headGlow.position.set(0,.04,-1.3);headGlow.scale.set(.85,.85,1);group.add(headGlow);
+  const rearBar=new THREE.Mesh(new THREE.BoxGeometry(.62,.045,.05),tailMat);rearBar.position.set(0,.02,1.04);group.add(rearBar);
+  const rearGlow=new THREE.Sprite(new THREE.SpriteMaterial({map:getLampGlowTexture(),color:'#ff3355',transparent:true,opacity:.36,blending:THREE.AdditiveBlending,depthWrite:false}));rearGlow.position.set(0,.04,1.08);rearGlow.scale.set(.9,.9,1);group.add(rearGlow);
+  // Hover pads glow underneath, which is the main visual cue that these are
+  // vehicles rather than debris when seen from street level.
+  const under=new THREE.Mesh(new THREE.PlaneGeometry(1.15,2.2),new THREE.MeshBasicMaterial({map:getLampGlowTexture(),color:accent,transparent:true,opacity:.26,blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide,toneMapped:false}));
+  under.rotation.x=-Math.PI/2;under.position.y=-.295;group.add(under);
+  group.scale.setScalar(.92);
   group.userData.seed=seed;
   return group;
 }
@@ -729,7 +740,7 @@ export async function createWorld(onProgress = () => {}) {
     // Treat the whole visible tree (trunk + low canopy) as a solid obstacle.
     buildingColliders.push({ type: 'circle', x, z, r: 1.12 });
   }
-  for (const [x, z] of [[-9, -9], [9, -9], [-9, 9], [9, 9], [-20, 0], [20, 0], [0, 20], [0, -20]]) { makeStreetLamp(city, x, z); buildingColliders.push({ type: 'circle', x: x + .38, z, r: .48 }); }
+  for (const [x, z] of [[-9, -9], [9, -9], [-9, 9], [9, 9], [-20, 0], [20, 0], [-9, 20], [9, -20]]) { makeStreetLamp(city, x, z); buildingColliders.push({ type: 'circle', x: x + .38, z, r: .48 }); }
   // Sagging utility cables overhead complete the alley read and give the eye
   // something to follow into the fog.
   const cableMat=mat('#0a0d11',.58,.35);
@@ -795,10 +806,10 @@ export async function createWorld(onProgress = () => {}) {
   // simple silhouettes; their light bars and engine glow carry the read at night.
   const traffic=[];
   for(const [tx,ty,tz,speed,dir,color,accent,offset] of [
-    [-3.4,10.8,0,13,-1,'#202a33','#46e9ff',12],
-    [3.8,13.6,0,9,1,'#2b2230','#ff3f9b',58],
-    [-2.2,16.2,0,17,1,'#1c252b','#7fffe0',92],
-    [4.8,9.4,0,8,-1,'#2f2a22','#ffc45e',124]
+    [-3.4,11.6,0,13,-1,'#5d6b78','#46e9ff',12],
+    [3.8,14.4,0,9,1,'#5a4c63','#ff3f9b',58],
+    [-2.2,17.2,0,17,1,'#4d5b60','#7fffe0',92],
+    [4.8,10.2,0,8,-1,'#665b46','#ffc45e',124]
   ]){
     const car=makeHoverCar(color,accent,offset);car.position.set(tx,ty,tz);car.rotation.y=dir>0?Math.PI:0;city.add(car);
     traffic.push({car,x:tx,y:ty,dir,speed,offset,phase:offset*.37});
