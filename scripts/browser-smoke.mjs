@@ -61,51 +61,11 @@ try {
   const reviewMeshes = await page.evaluate(() => window.__REVIEW_ENEMY_RESTORE__?.visibleMeshes || []);
   console.log('REVIEW: visible fallback meshes on scanned enemy = ' + reviewMeshes.length + ' ' + reviewMeshes.slice(0, 6).join(','));
   await page.screenshot({ path: 'artifacts/desktop-enemy-idle.png', timeout: 120000 });
-  const reviewDebug = await page.evaluate(() => {
-    const { game } = window.__NEON_STREETS_TEST__;
-    const p = game.player.root.position;
-    const effects = [];
-    game.scene.traverse(o => {
-      if (!o.isMesh && !o.isSprite && !o.isLine) return;
-      const mats = Array.isArray(o.material) ? o.material : [o.material];
-      if (!mats.some(m => m && (m.transparent || m.blending === 2))) return;
-      const pos = o.getWorldPosition(new o.position.constructor());
-      if (pos.distanceTo(p) > 25) return;
-      effects.push({ type: o.type, geo: o.geometry?.type, color: mats[0]?.color?.getHexString?.(), opacity: mats[0]?.opacity, blending: mats[0]?.blending, pos: [+pos.x.toFixed(1), +pos.y.toFixed(1), +pos.z.toFixed(1)], visible: o.visible });
-    });
-    return {
-      effects,
-      waves: game.waves.map(w => ({ color: w.color, life: w.life, pos: w.group.position.toArray().map(v => +v.toFixed(1)) })),
-      bullets: game.bullets.length,
-      particles: game.particles.length,
-      sparks: game.feel?.sparks?.filter(s => s.active).length,
-      enemies: game.enemies.map(e => ({ seed: e.seed, ranged: e.ranged, dist: +e.model.root.position.distanceTo(p).toFixed(2), hp: e.hp }))
-    };
-  });
-  console.log('REVIEW_DEBUG=' + JSON.stringify(reviewDebug));
-  await page.evaluate(() => { const r = window.__REVIEW_ENEMY_RESTORE__; if (r) r.enemy.model.root.visible = false; });
-  await page.waitForTimeout(120);
-  await page.screenshot({ path: 'artifacts/debug-no-enemy.png', timeout: 120000 });
-  await page.evaluate(() => {
-    const { game } = window.__NEON_STREETS_TEST__;
-    for (const wave of game.waves) game.scene.remove(wave.group);
-    game.waves.length = 0;
-    for (const bullet of game.bullets) game.scene.remove(bullet.mesh);
-    game.bullets.length = 0;
-    for (const particle of game.particles) game.scene.remove(particle.mesh);
-    game.particles.length = 0;
-    for (const spark of game.feel?.sparks || []) { spark.active = false; spark.sprite.visible = false; }
-    game.player.sword.visible = false;
-  });
-  await page.waitForTimeout(120);
-  await page.screenshot({ path: 'artifacts/debug-no-effects.png', timeout: 120000 });
   await page.evaluate(() => {
     const restore = window.__REVIEW_ENEMY_RESTORE__;
     if (restore) {
       const { game } = window.__NEON_STREETS_TEST__;
       restore.enemy.model.root.position.copy(restore.saved);
-      restore.enemy.model.root.visible = true;
-      game.player.sword.visible = true;
       if (game.__reviewMove) { game.moveEnemyToward = game.__reviewMove; delete game.__reviewMove; }
     }
     delete window.__REVIEW_ENEMY_RESTORE__;
