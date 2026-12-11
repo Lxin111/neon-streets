@@ -72,10 +72,10 @@ function makeCloak(root){
  const cloak=new THREE.Mesh(geo,material);cloak.position.set(0,1.32,.39);cloak.rotation.x=.04;cloak.castShadow=true;root.add(cloak);
  const mantle=mesh(root,new THREE.BoxGeometry(1.02,.13,.38),mat('#a51e32',.62),[0,1.76,.12]);return {cloak,geo,mantle,base:Float32Array.from(pos.array)};
 }
-// The photogrammetry scan ships with one bright white T-shirt texture. Instead
-// of tinting the whole body (which turns skin into plastic), mask only bright,
-// low-saturation pixels in the fragment shader: scanned folds and shading stay
-// intact while each gang member gets a different dark street outfit.
+// The photogrammetry scan ships with a pale, cool-toned T-shirt texture.
+// Instead of tinting the whole body (which turns skin into plastic), mask only
+// bright, low-saturation, cool pixels in the fragment shader: scanned folds and
+// shading stay intact while each gang member gets a different dark street outfit.
 const GANG_LOOKS=[
  {id:'akuma',jacket:'#333a45',cloth:'#3d4551',accent:'#ff3b4f',rig:'rig',padSide:1,visor:false,beanie:false,pack:false,weapon:'pipe'},
  {id:'kage',jacket:'#283342',cloth:'#323f50',accent:'#3fe6ff',rig:'vest',padSide:-1,visor:true,beanie:false,pack:true,weapon:'pipe'},
@@ -99,7 +99,7 @@ function applyGangWardrobe(visual,look){
     float nsMin=min(min(diffuseColor.r,diffuseColor.g),diffuseColor.b);
     float nsSat=nsMax-nsMin;
     float nsWarm=diffuseColor.r-max(diffuseColor.g,diffuseColor.b);
-    float nsShirt=smoothstep(.36,.54,nsLum)*(1.-smoothstep(.16,.28,nsSat))*(1.-smoothstep(.03,.075,nsWarm));
+    float nsShirt=smoothstep(.28,.4,nsLum)*(1.-smoothstep(.1,.18,nsSat))*(1.-smoothstep(.025,.07,nsWarm));
     vec3 nsFabric=uJacketColor*(.62+nsLum*.86);
     diffuseColor.rgb=mix(diffuseColor.rgb,nsFabric,nsShirt*.96);
    `)
