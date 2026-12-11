@@ -93,8 +93,6 @@ function makeFighter(scene,isEnemy=false,index=0){
   const reactor=mesh(root,new THREE.OctahedronGeometry(.105,1),glowMat,[0,1.53,-.47]);reactor.rotation.z=Math.PI/4;
   mesh(root,new THREE.BoxGeometry(.1,.48,.08),edge,[-.34,1.42,-.23],[0,0,-.08]);
   mesh(root,new THREE.BoxGeometry(.1,.48,.08),edge,[.34,1.42,-.23],[0,0,.08]);
-  const shoulderL=mesh(root,new THREE.SphereGeometry(.2,12,10),armor,[-.47,1.67,-.02]);shoulderL.scale.set(1.15,.78,1.05);
-  const shoulderR=mesh(root,new THREE.SphereGeometry(.2,12,10),armor,[.47,1.67,-.02]);shoulderR.scale.set(1.15,.78,1.05);
   mesh(root,new THREE.BoxGeometry(.42,.09,.12),glowMat,[0,1.17,-.29]);
   const legL=organicMesh(root,[[-.28,.105,.12],[-.14,.14,.14],[.06,.16,.15],[.27,.14,.13],[.48,.1,.1]],mat('#111b28',.3,.72),[-.2,.48,0]),legR=organicMesh(root,[[-.28,.105,.12],[-.14,.14,.14],[.06,.16,.15],[.27,.14,.13],[.48,.1,.1]],mat('#111b28',.3,.72),[.2,.48,0]);
   for(const x of [-.2,.2]){
