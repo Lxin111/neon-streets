@@ -313,7 +313,7 @@ export async function createWorld(onProgress = () => {}) {
   renderer.setPixelRatio(softwareRenderer ? Math.min(devicePixelRatio, .8) : Math.min(devicePixelRatio, matchMedia('(pointer: coarse)').matches ? 1.35 : 1.5));
   renderer.outputColorSpace=THREE.SRGBColorSpace;
   renderer.toneMapping=THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure=1.05;
+  renderer.toneMappingExposure=1.12;
   renderer.setSize(innerWidth, innerHeight);
   renderer.shadowMap.enabled = !softwareRenderer;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -342,10 +342,15 @@ export async function createWorld(onProgress = () => {}) {
   for (const child of envScene.children) { child.geometry.dispose(); child.material.dispose(); }
   pmrem.dispose();
   const hemisphere = new THREE.HemisphereLight('#8cb8d8','#101522',.72);scene.add(hemisphere);
-  scene.add(new THREE.AmbientLight('#243a60',.28));
+  scene.add(new THREE.AmbientLight('#243a60',.32));
   const moon = new THREE.DirectionalLight('#5d84c8', .3);
   moon.position.set(18, 30, -22);
   scene.add(moon);
+  // Soft front fill keeps scanned characters readable against the dark city
+  // without flattening the neon key light or casting a second shadow.
+  const fill = new THREE.DirectionalLight('#7fa6d8', .34);
+  fill.position.set(-9, 11, 16);
+  scene.add(fill);
   const sun = new THREE.DirectionalLight('#8dbdff',1.65);
   sun.position.set(-24, 38, 18); sun.castShadow = true;
   sun.shadow.mapSize.set(3072,3072);
@@ -373,8 +378,8 @@ export async function createWorld(onProgress = () => {}) {
   // Puddles are simple meshes with clear-coat reflections: cheap, but they
   // read as genuine wet asphalt under the neon instead of a flat dark plane.
   const puddleMaterial = new THREE.MeshStandardMaterial({
-    color: '#050b12', roughness: .045, metalness: .78,
-    envMapIntensity: 2.6, transparent: true, opacity: .86, depthWrite: false
+    color: '#071018', roughness: .06, metalness: .62,
+    envMapIntensity: 1.5, transparent: true, opacity: .74, depthWrite: false
   });
   const puddles = [[-3.4,-6.2,1.7,1.05,.4],[4.2,-3.1,1.25,.8,-.7],[-5.6,2.8,2.1,1.2,.2],[2.9,5.4,1.45,.9,1.1],[-1.8,8.2,1.8,.7,-.3],[7.9,-7.4,1.5,1.1,.9],[-8,7,1.3,.85,-.9],[.8,1.6,1.1,.6,.3]];
   for (const [px, pz, sx, sz, rot] of puddles) {

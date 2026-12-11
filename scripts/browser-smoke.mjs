@@ -45,15 +45,28 @@ try {
     if (!enemy) return;
     const saved = enemy.model.root.position.clone();
     const p = game.player.root.position;
-    enemy.model.root.position.set(p.x + .5, 0, p.z - 3.2);
+    enemy.model.root.position.set(p.x + .5, 0, p.z - 4.2);
     enemy.model.root.rotation.y = 0;
-    window.__REVIEW_ENEMY_RESTORE__ = { enemy, saved };
+    enemy.attack = 0;
+    game.__reviewMove = game.moveEnemyToward;
+    game.moveEnemyToward = () => {};
+    const visibleMeshes = [];
+    const scanMeshes = new Set();
+    enemy.model.visualRoot?.traverse(o => { if (o.isMesh) scanMeshes.add(o); });
+    enemy.model.root.traverse(o => { if (o.isMesh && o.visible && !scanMeshes.has(o)) visibleMeshes.push(o.name || o.type); });
+    window.__REVIEW_ENEMY_RESTORE__ = { enemy, saved, visibleMeshes };
   });
-  await page.waitForTimeout(500);
+  await page.waitForTimeout(250);
+  const reviewMeshes = await page.evaluate(() => window.__REVIEW_ENEMY_RESTORE__?.visibleMeshes || []);
+  console.log('REVIEW: visible fallback meshes on scanned enemy = ' + reviewMeshes.length + ' ' + reviewMeshes.slice(0, 6).join(','));
   await page.screenshot({ path: 'artifacts/desktop-enemy-idle.png', timeout: 120000 });
   await page.evaluate(() => {
     const restore = window.__REVIEW_ENEMY_RESTORE__;
-    if (restore) restore.enemy.model.root.position.copy(restore.saved);
+    if (restore) {
+      const { game } = window.__NEON_STREETS_TEST__;
+      restore.enemy.model.root.position.copy(restore.saved);
+      if (game.__reviewMove) { game.moveEnemyToward = game.__reviewMove; delete game.__reviewMove; }
+    }
     delete window.__REVIEW_ENEMY_RESTORE__;
     document.querySelector('#hud').classList.remove('hidden');
   });

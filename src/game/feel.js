@@ -202,8 +202,9 @@ export class CombatFeel {
     ctx.fillRect(0, 0, 256, 64);
     ctx.globalCompositeOperation = 'destination-in';
     const alongBlade = ctx.createLinearGradient(0, 0, 0, 64);
-    alongBlade.addColorStop(0, 'rgba(255,255,255,1)');
-    alongBlade.addColorStop(.5, 'rgba(255,255,255,.82)');
+    alongBlade.addColorStop(0, 'rgba(255,255,255,.32)');
+    alongBlade.addColorStop(.22, 'rgba(255,255,255,1)');
+    alongBlade.addColorStop(.62, 'rgba(255,255,255,.82)');
     alongBlade.addColorStop(1, 'rgba(255,255,255,0)');
     ctx.fillStyle = alongBlade;
     ctx.fillRect(0, 0, 256, 64);
@@ -399,6 +400,7 @@ export class CombatFeel {
       this.ribbon.push(TRAIL_BASE, TRAIL_TIP);
     }
     this.ribbon.update(dt);
+    this.ribbon.material.opacity = .58 + Math.min(1, (this.slashPower || 1) / 2.4) * .34;
   }
 
   update(dt, raw = dt) {
