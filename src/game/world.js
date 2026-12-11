@@ -480,8 +480,8 @@ function makeStreetLamp(group,x,z){
   const pole=new THREE.Mesh(new THREE.CylinderGeometry(.055,.085,4.6,10),metal);
   pole.position.set(x,2.3,z);pole.castShadow=true;group.add(pole);
   box(.95,.09,.1,metal,x+.38,4.42,z,group);box(.42,.14,.3,glow,x+.76,4.3,z,group);
-  const halo=new THREE.Sprite(new THREE.SpriteMaterial({map:getLampGlowTexture(),color:'#5fdcff',transparent:true,opacity:.5,blending:THREE.AdditiveBlending,depthWrite:false}));
-  halo.position.set(x+.76,4.3,z);halo.scale.set(2.4,2.4,1);group.add(halo);
+  const halo=new THREE.Sprite(new THREE.SpriteMaterial({map:getLampGlowTexture(),color:'#6fe4ff',transparent:true,opacity:.42,blending:THREE.AdditiveBlending,depthWrite:false}));
+  halo.position.set(x+.76,4.3,z);halo.scale.set(1.75,1.75,1);group.add(halo);
   const light=new THREE.PointLight('#42dfff',15,12,2);light.position.set(x+.76,4.05,z);group.add(light);
 }
 export async function createWorld(onProgress = () => {}) {

@@ -187,8 +187,8 @@ function hulkSnapshot(){return null;}
 function makeHulkBoss(scene){
  let root;
  try{root=new THREE.Group();scene.add(root);
- const skin=texturedMat('#8d8377','skin',91,.68),light=texturedMat('#a2988b','skin',92,.62),shadow=mat('#3c332c',.86),shorts=texturedMat('#161d24','fabric',93,.9),hair=mat('#191817',.95),eye=new THREE.MeshStandardMaterial({color:'#2a0b0d',emissive:'#ff2638',emissiveIntensity:1.25,metalness:.2,roughness:.28}),crease=mat('#5c5147',.9),armor=texturedMat('#46525c','metal',94,.46,.55),armorEdge=mat('#aebac2',.26,.86),cable=mat('#141313',.68,.2);
- for(const material of [skin,light,shadow,shorts,hair,eye,crease,armor,armorEdge,cable]){material.side=THREE.DoubleSide;material.needsUpdate=true;}
+ const skin=texturedMat('#8d8377','skin',91,.68),light=texturedMat('#a2988b','skin',92,.62),shadow=mat('#3c332c',.86),shorts=texturedMat('#161d24','fabric',93,.9),hair=mat('#191817',.95),eye=new THREE.MeshStandardMaterial({color:'#2a0b0d',emissive:'#ff2638',emissiveIntensity:1.25,metalness:.2,roughness:.28}),crease=mat('#5c5147',.9),armor=texturedMat('#8a97a3','metal',94,.44,.52),armorLight=texturedMat('#c2ccd4','metal',95,.34,.62),armorDark=mat('#242b32',.7,.36),armorEdge=mat('#c9d4dc',.24,.9),cable=mat('#141313',.68,.2);
+ for(const material of [skin,light,shadow,shorts,hair,eye,crease,armor,armorLight,armorDark,armorEdge,cable]){material.side=THREE.DoubleSide;material.needsUpdate=true;}
  // Sculpted loft meshes: continuous changing cross-sections replace the old stack of primitive balls.
  const loft=(profile,material,segments=40)=>{const g=organicGeometry(profile,segments);g.computeBoundingBox();g.computeBoundingSphere();const m=new THREE.Mesh(g,material);m.castShadow=true;m.receiveShadow=true;m.frustumCulled=false;m.visible=true;return m;};
  const add=(mesh,parent=root,pos=[0,0,0],rot=null)=>{mesh.position.set(...pos);if(rot)mesh.rotation.set(...rot);parent.add(mesh);return mesh;};
@@ -229,29 +229,47 @@ function makeHulkBoss(scene){
  // Cybernetic brute rig: matte chest armor, shoulder caps, reactor and exposed
  // cabling replace the bare "green monster" read with a street cyberpsycho.
  for(const side of [-1,1]){
-  // Domed pauldron tilted over the deltoid with stepped lames underneath.
-  // The old flat hemisphere + bright torus read as a floating black saucer.
-  const cap=new THREE.Mesh(new THREE.SphereGeometry(.37,24,16,0,Math.PI*2,0,Math.PI*.6),armor);
-  cap.scale.set(1.02,.86,1.0);cap.rotation.z=-side*.38;add(cap,root,[side*.8,1.96,-.01]);
-  const lame1=new THREE.Mesh(new THREE.BoxGeometry(.3,.055,.36),armor);lame1.rotation.z=-side*.62;lame1.rotation.x=-.06;add(lame1,root,[side*.95,1.87,.0]);
-  const lame2=new THREE.Mesh(new THREE.BoxGeometry(.24,.045,.3),armor);lame2.rotation.z=-side*.78;lame2.rotation.x=-.04;add(lame2,root,[side*1.03,1.78,.01]);
-  const armGuard=new THREE.Mesh(new THREE.BoxGeometry(.07,.26,.28),armor);armGuard.rotation.z=-side*.16;add(armGuard,root,[side*1.0,1.7,0]);
-  const fin=new THREE.Mesh(new THREE.ConeGeometry(.055,.28,6),armorEdge);add(fin,root,[side*.78,2.14,.16],[.95,0,side*.16]);
-  const padGlow=new THREE.Mesh(new THREE.BoxGeometry(.022,.018,.2),eye);padGlow.rotation.z=-side*.38;add(padGlow,root,[side*.83,2.03,-.29]);
-  const plate=new THREE.Mesh(new THREE.BoxGeometry(.34,.5,.12),armor);plate.rotation.z=side*.16;add(plate,root,[side*.33,1.72,-.4]);
-  const tubeCurve=new THREE.CatmullRomCurve3([new THREE.Vector3(side*.2,2.06,-.02),new THREE.Vector3(side*.34,1.94,-.22),new THREE.Vector3(side*.25,1.68,-.4)]);
+  // Layered pauldron: padded under-cap, gunmetal dome, raised crown plate,
+  // riveted rim and stepped lames. Two metal tones plus a red vent break up
+  // the silhouette so it no longer reads as a smooth black ball.
+  const shoulder=new THREE.Group();
+  shoulder.position.set(side*.8,1.97,-.01);
+  shoulder.rotation.z=-side*.34;
+  root.add(shoulder);
+  const under=new THREE.Mesh(new THREE.SphereGeometry(.335,20,14,0,Math.PI*2,Math.PI*.12,Math.PI*.52),armorDark);
+  under.scale.set(1.0,.9,1.0);under.castShadow=true;shoulder.add(under);
+  const cap=new THREE.Mesh(new THREE.SphereGeometry(.37,26,18,0,Math.PI*2,0,Math.PI*.56),armor);
+  cap.scale.set(1.03,.9,.98);cap.castShadow=true;shoulder.add(cap);
+  const crown=new THREE.Mesh(new THREE.SphereGeometry(.325,22,14,0,Math.PI*2,0,Math.PI*.4),armorLight);
+  crown.position.set(0,.075,.015);crown.scale.set(1.07,.68,1.0);crown.rotation.x=.05;crown.castShadow=true;shoulder.add(crown);
+  const rim=new THREE.Mesh(new THREE.TorusGeometry(.348,.026,8,30),armorEdge);
+  rim.rotation.x=Math.PI/2;rim.position.y=-.15;rim.scale.z=.94;shoulder.add(rim);
+  for(let r=0;r<5;r++){const a=Math.PI*(.2+r*.15);const rivet=new THREE.Mesh(new THREE.SphereGeometry(.021,8,6),armorEdge);rivet.position.set(Math.cos(a)*.33,-.155,-Math.sin(a)*.315);shoulder.add(rivet);}
+  const ventFrame=new THREE.Mesh(new THREE.BoxGeometry(.2,.05,.025),armorDark);ventFrame.position.set(0,-.035,-.36);shoulder.add(ventFrame);
+  for(let v=-1;v<=1;v++){const slit=new THREE.Mesh(new THREE.BoxGeometry(.05,.016,.012),eye);slit.position.set(v*.062,-.035,-.374);shoulder.add(slit);}
+  const lame1=new THREE.Mesh(new THREE.BoxGeometry(.36,.065,.4),armorLight);lame1.rotation.x=.05;lame1.position.set(side*.02,-.225,.005);shoulder.add(lame1);
+  const lame2=new THREE.Mesh(new THREE.BoxGeometry(.29,.05,.34),armor);lame2.rotation.x=.05;lame2.position.set(side*.05,-.3,.01);shoulder.add(lame2);
+  const fin=new THREE.Mesh(new THREE.ConeGeometry(.05,.26,6),armorEdge);fin.position.set(0,.23,.17);fin.rotation.x=.95;shoulder.add(fin);
+  const armGuard=new THREE.Mesh(new THREE.BoxGeometry(.075,.26,.29),armor);armGuard.rotation.z=-side*.16;add(armGuard,root,[side*1.02,1.69,0]);
+  const tubeCurve=new THREE.CatmullRomCurve3([new THREE.Vector3(side*.24,2.06,-.14),new THREE.Vector3(side*.38,1.93,-.24),new THREE.Vector3(side*.34,1.68,-.33)]);
   add(new THREE.Mesh(new THREE.TubeGeometry(tubeCurve,12,.032,6,false),cable),root,[0,0,0]);
  }
- const chestPlate=new THREE.Mesh(new THREE.BoxGeometry(.64,.56,.14),armor);chestPlate.rotation.x=-.04;add(chestPlate,root,[0,1.83,-.39]);
+ // Tapered carapace over the upper torso: wide at the pecs, narrow at the
+ // waist. A wrapped shell replaces the flat box that read as a bib.
+ shape([[1.48,.68,.36],[1.56,.74,.38],[1.66,.79,.39],[1.78,.82,.405],[1.9,.78,.39],[2.02,.64,.33],[2.1,.46,.28]],armor,root);
+ const cuirassRim=new THREE.Mesh(new THREE.TorusGeometry(.66,.028,8,32),armorEdge);cuirassRim.rotation.x=Math.PI/2;cuirassRim.scale.z=.56;add(cuirassRim,root,[0,1.49,0]);
  for(const side of [-1,1]){
-  const sidePlate=new THREE.Mesh(new THREE.BoxGeometry(.2,.5,.11),armor);sidePlate.rotation.y=side*.36;sidePlate.rotation.z=side*.04;add(sidePlate,root,[side*.35,1.81,-.34]);
-  const strap=new THREE.Mesh(new THREE.BoxGeometry(.055,.5,.026),armorEdge);strap.rotation.z=side*.26;add(strap,root,[side*.18,1.98,-.468]);
+  const pec=new THREE.Mesh(new THREE.SphereGeometry(.2,18,12),armorLight);pec.scale.set(1.2,.5,.22);pec.position.set(side*.26,1.94,-.4);pec.rotation.z=side*.1;pec.castShadow=true;root.add(pec);
+  const strap=new THREE.Mesh(new THREE.BoxGeometry(.07,.34,.03),armorDark);strap.rotation.z=side*.3;add(strap,root,[side*.24,2.0,-.382]);
+  const buckle=new THREE.Mesh(new THREE.BoxGeometry(.09,.055,.022),armorEdge);add(buckle,root,[side*.31,1.9,-.408]);
  }
- add(new THREE.Mesh(new THREE.BoxGeometry(.66,.035,.13),armorEdge),root,[0,2.12,-.39]);
- for(let vent=0;vent<3;vent++)add(new THREE.Mesh(new THREE.BoxGeometry(.24,.02,.018),crease),root,[0,1.94-vent*.07,-.468]);
- const reactor=new THREE.Mesh(new THREE.CylinderGeometry(.09,.09,.065,20),eye);reactor.rotation.x=Math.PI/2;add(reactor,root,[0,1.79,-.49]);
- const reactorRing=new THREE.Mesh(new THREE.TorusGeometry(.12,.02,8,24),armorEdge);add(reactorRing,root,[0,1.79,-.482]);
+ add(new THREE.Mesh(new THREE.BoxGeometry(.72,.035,.06),armorEdge),root,[0,2.045,-.33]);
+ const reactorMount=new THREE.Mesh(new THREE.CylinderGeometry(.17,.17,.055,20),armorDark);reactorMount.rotation.x=Math.PI/2;add(reactorMount,root,[0,1.76,-.415]);
+ const reactor=new THREE.Mesh(new THREE.CylinderGeometry(.09,.09,.06,20),eye);reactor.rotation.x=Math.PI/2;add(reactor,root,[0,1.76,-.447]);
+ const reactorRing=new THREE.Mesh(new THREE.TorusGeometry(.12,.02,8,24),armorEdge);add(reactorRing,root,[0,1.76,-.478]);
  const collar=new THREE.Mesh(new THREE.TorusGeometry(.25,.035,8,28),armorEdge);collar.rotation.x=Math.PI/2;collar.scale.z=.7;add(collar,root,[0,2.14,-.05]);
+ const belt=new THREE.Mesh(new THREE.TorusGeometry(.64,.055,8,30),armorDark);belt.rotation.x=Math.PI/2;belt.scale.z=.58;add(belt,root,[0,1.37,0]);
+ const beltBuckle=new THREE.Mesh(new THREE.BoxGeometry(.17,.13,.045),armorEdge);add(beltBuckle,root,[0,1.37,-.438]);
  // Thick arms: broad deltoids taper into forearms and oversized fists; pivots remain animation-compatible.
  const armL=new THREE.Group(),armR=new THREE.Group();armL.position.set(-.79,1.82,0);armR.position.set(.79,1.82,0);root.add(armL,armR);
  for(const [g,side] of [[armL,-1],[armR,1]]){
