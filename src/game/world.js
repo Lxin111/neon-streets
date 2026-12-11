@@ -551,7 +551,7 @@ function addRooftopDetails(group,buildings){
 }
 function makeHoverCar(color,accent,seed=1){
   const group=new THREE.Group();
-  const shell=new THREE.MeshStandardMaterial({color,roughness:.34,metalness:.58,emissive:color,emissiveIntensity:.16});
+  const shell=new THREE.MeshStandardMaterial({color,roughness:.34,metalness:.58,emissive:color,emissiveIntensity:.3});
   const glass=new THREE.MeshStandardMaterial({color:'#10202a',roughness:.16,metalness:.55,emissive:'#155a70',emissiveIntensity:.8});
   const dark=new THREE.MeshStandardMaterial({color:'#1b242b',roughness:.48,metalness:.5});
   const headMat=new THREE.MeshBasicMaterial({color:'#eafcff',toneMapped:false});
@@ -571,9 +571,13 @@ function makeHoverCar(color,accent,seed=1){
     const podLight=new THREE.Mesh(new THREE.BoxGeometry(.02,.035,.72),stripMat);podLight.position.set(side*.695,-.12,.05);group.add(podLight);
   }
   const headBar=new THREE.Mesh(new THREE.BoxGeometry(.56,.05,.06),headMat);headBar.position.set(0,.03,-1.245);group.add(headBar);
-  const headGlow=new THREE.Sprite(new THREE.SpriteMaterial({map:getLampGlowTexture(),color:'#c8fbff',transparent:true,opacity:.3,blending:THREE.AdditiveBlending,depthWrite:false}));headGlow.position.set(0,.04,-1.3);headGlow.scale.set(.85,.85,1);group.add(headGlow);
+  // Wide, flat headlight bloom reads as a lamp bar rather than a UFO orb when
+  // the car is seen head-on from street level.
+  const headGlow=new THREE.Sprite(new THREE.SpriteMaterial({map:getLampGlowTexture(),color:'#c8fbff',transparent:true,opacity:.22,blending:THREE.AdditiveBlending,depthWrite:false}));headGlow.position.set(0,.04,-1.3);headGlow.scale.set(1.15,.46,1);group.add(headGlow);
   const rearBar=new THREE.Mesh(new THREE.BoxGeometry(.62,.045,.05),tailMat);rearBar.position.set(0,.02,1.04);group.add(rearBar);
-  const rearGlow=new THREE.Sprite(new THREE.SpriteMaterial({map:getLampGlowTexture(),color:'#ff3355',transparent:true,opacity:.36,blending:THREE.AdditiveBlending,depthWrite:false}));rearGlow.position.set(0,.04,1.08);rearGlow.scale.set(.9,.9,1);group.add(rearGlow);
+  const rearGlow=new THREE.Sprite(new THREE.SpriteMaterial({map:getLampGlowTexture(),color:'#ff3355',transparent:true,opacity:.28,blending:THREE.AdditiveBlending,depthWrite:false}));rearGlow.position.set(0,.04,1.08);rearGlow.scale.set(.95,.4,1);group.add(rearGlow);
+  // Lit canopy rim ties the glass house into the body silhouette at distance.
+  box(.5,.02,.56,stripMat,0,.39,.12,group);
   // Hover pads glow underneath, which is the main visual cue that these are
   // vehicles rather than debris when seen from street level.
   const under=new THREE.Mesh(new THREE.PlaneGeometry(1.15,2.2),new THREE.MeshBasicMaterial({map:getLampGlowTexture(),color:accent,transparent:true,opacity:.26,blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide,toneMapped:false}));
@@ -872,10 +876,10 @@ export async function createWorld(onProgress = () => {}) {
   // simple silhouettes; their light bars and engine glow carry the read at night.
   const traffic=[];
   for(const [tx,ty,tz,speed,dir,color,accent,offset] of [
-    [-3.4,11.6,0,13,-1,'#5d6b78','#46e9ff',12],
-    [3.8,14.4,0,9,1,'#5a4c63','#ff3f9b',58],
-    [-2.2,17.2,0,17,1,'#4d5b60','#7fffe0',92],
-    [4.8,10.2,0,8,-1,'#665b46','#ffc45e',124]
+    [-7.2,8.6,0,13,-1,'#5d6b78','#46e9ff',12],
+    [7.4,10.8,0,9,1,'#5a4c63','#ff3f9b',58],
+    [-7.6,12.2,0,17,1,'#4d5b60','#7fffe0',92],
+    [6.9,7.7,0,8,-1,'#665b46','#ffc45e',124]
   ]){
     const car=makeHoverCar(color,accent,offset);car.position.set(tx,ty,tz);car.rotation.y=dir>0?Math.PI:0;city.add(car);
     traffic.push({car,x:tx,y:ty,dir,speed,offset,phase:offset*.37});
