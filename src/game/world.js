@@ -484,6 +484,74 @@ function makeStreetLamp(group,x,z){
   halo.position.set(x+.76,4.3,z);halo.scale.set(1.75,1.75,1);group.add(halo);
   const light=new THREE.PointLight('#42dfff',15,12,2);light.position.set(x+.76,4.05,z);group.add(light);
 }
+// --- Street life: hover traffic, a rooftop surveillance hologram and curb furniture ---
+function makeHoverCar(color,accent,seed=1){
+  const group=new THREE.Group();
+  const shell=new THREE.MeshStandardMaterial({color,roughness:.3,metalness:.72});
+  const glass=new THREE.MeshStandardMaterial({color:'#081018',roughness:.12,metalness:.62,emissive:'#0a2533',emissiveIntensity:.45});
+  const dark=new THREE.MeshStandardMaterial({color:'#0a0e12',roughness:.5,metalness:.5});
+  const headMat=new THREE.MeshBasicMaterial({color:accent,toneMapped:false});
+  const tailMat=new THREE.MeshBasicMaterial({color:'#ff3355',toneMapped:false});
+  const body=new THREE.Mesh(new THREE.BoxGeometry(.92,.3,1.86),shell);group.add(body);
+  const belly=new THREE.Mesh(new THREE.BoxGeometry(.66,.16,1.28),dark);belly.position.y=-.2;group.add(belly);
+  const canopy=new THREE.Mesh(new THREE.BoxGeometry(.66,.26,.78),glass);canopy.position.set(0,.24,.12);group.add(canopy);
+  const nose=new THREE.Mesh(new THREE.BoxGeometry(.7,.14,.36),shell);nose.position.set(0,.02,-1.06);nose.rotation.x=.12;group.add(nose);
+  for(const side of [-1,1]){
+    const pod=new THREE.Mesh(new THREE.BoxGeometry(.22,.16,1.15),shell);pod.position.set(side*.58,-.1,.08);group.add(pod);
+    const fin=new THREE.Mesh(new THREE.BoxGeometry(.06,.28,.44),shell);fin.position.set(side*.5,.06,.78);fin.rotation.z=side*.18;group.add(fin);
+    const tail=new THREE.Mesh(new THREE.BoxGeometry(.16,.06,.05),tailMat);tail.position.set(side*.3,.02,1.02);group.add(tail);
+  }
+  const headBar=new THREE.Mesh(new THREE.BoxGeometry(.72,.055,.06),headMat);headBar.position.set(0,.02,-1.245);group.add(headBar);
+  const headGlow=new THREE.Sprite(new THREE.SpriteMaterial({map:getLampGlowTexture(),color:accent,transparent:true,opacity:.42,blending:THREE.AdditiveBlending,depthWrite:false}));headGlow.position.set(0,.04,-1.34);headGlow.scale.set(1.5,1.5,1);group.add(headGlow);
+  const rearGlow=new THREE.Sprite(new THREE.SpriteMaterial({map:getLampGlowTexture(),color:'#ff3355',transparent:true,opacity:.5,blending:THREE.AdditiveBlending,depthWrite:false}));rearGlow.position.set(0,.04,1.08);rearGlow.scale.set(1.7,1.7,1);group.add(rearGlow);
+  group.userData.seed=seed;
+  return group;
+}
+let holoTexture=null;
+function getHoloTexture(){
+  if(holoTexture)return holoTexture;
+  const c=document.createElement('canvas');c.width=512;c.height=640;const x=c.getContext('2d');
+  x.clearRect(0,0,512,640);
+  x.strokeStyle='rgba(80,240,255,.85)';x.lineWidth=4;x.strokeRect(16,16,480,608);
+  x.strokeStyle='rgba(255,60,180,.45)';x.lineWidth=1.4;x.strokeRect(26,26,460,588);
+  x.lineWidth=5;x.strokeStyle='rgba(255,255,255,.9)';
+  for(const [cx,cy,sx,sy] of [[16,16,1,1],[496,16,-1,1],[16,624,1,-1],[496,624,-1,-1]]){x.beginPath();x.moveTo(cx+sx*34,cy);x.lineTo(cx,cy);x.lineTo(cx,cy+sy*34);x.stroke();}
+  x.save();x.shadowColor='#45e9ff';x.shadowBlur=26;
+  x.strokeStyle='rgba(110,244,255,.95)';x.lineWidth=3;
+  x.beginPath();x.moveTo(56,330);x.quadraticCurveTo(256,170,456,330);x.quadraticCurveTo(256,490,56,330);x.closePath();x.stroke();
+  x.restore();
+  const g=x.createRadialGradient(256,330,6,256,330,100);
+  g.addColorStop(0,'rgba(255,255,255,1)');g.addColorStop(.25,'rgba(255,90,190,.9)');g.addColorStop(.62,'rgba(120,50,220,.35)');g.addColorStop(1,'rgba(40,10,80,0)');
+  x.fillStyle=g;x.beginPath();x.arc(256,330,96,0,Math.PI*2);x.fill();
+  x.fillStyle='#08040f';x.beginPath();x.ellipse(256,330,18,74,0,0,Math.PI*2);x.fill();
+  x.strokeStyle='rgba(255,255,255,.85)';x.lineWidth=2;x.beginPath();x.arc(256,330,104,0,Math.PI*2);x.stroke();
+  x.strokeStyle='rgba(120,245,255,.5)';x.lineWidth=1;
+  for(let i=0;i<16;i++){const a=i/16*Math.PI*2;x.beginPath();x.moveTo(256+Math.cos(a)*112,330+Math.sin(a)*112);x.lineTo(256+Math.cos(a)*(122+(i%3)*5),330+Math.sin(a)*(122+(i%3)*5));x.stroke();}
+  x.globalAlpha=.14;x.fillStyle='#8df7ff';for(let y=24;y<632;y+=5)x.fillRect(24,y,464,1);x.globalAlpha=1;
+  x.textAlign='center';x.shadowBlur=18;
+  x.font='700 54px "Barlow Condensed", Arial';x.fillStyle='rgba(255,255,255,.95)';x.shadowColor='#ff2f9a';x.fillText('夜 城 監 視',256,92);
+  x.font='600 24px "Barlow Condensed", Arial';x.fillStyle='rgba(120,245,255,.9)';x.shadowColor='#24e6ff';x.fillText('NEON SURVEILLANCE GRID // 07',256,572);
+  const tex=new THREE.CanvasTexture(c);tex.colorSpace=THREE.SRGBColorSpace;tex.anisotropy=4;holoTexture=tex;return tex;
+}
+function addHoloBillboard(group,x,y,z,rotY,w,h){
+  const frameMat=mat('#0a1016',.45,.65);
+  const frame=new THREE.Mesh(new THREE.BoxGeometry(w+.34,h+.34,.16),frameMat);
+  frame.position.set(x,y,z);frame.rotation.y=rotY;frame.castShadow=true;group.add(frame);
+  const nx=Math.sin(rotY),nz=Math.cos(rotY);
+  const screen=new THREE.Mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshBasicMaterial({map:getHoloTexture(),transparent:true,opacity:.9,blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide,toneMapped:false}));
+  screen.position.set(x+nx*.12,y,z+nz*.12);screen.rotation.y=rotY;screen.renderOrder=3;group.add(screen);
+  return screen;
+}
+function addTrafficSignal(group,x,z,rotY=0){
+  const poleMat=detailedSurface('#1b262d','metal',831,.38,.78),lampMat=mat('#0b1115',.3,.4);
+  const pole=new THREE.Mesh(new THREE.CylinderGeometry(.06,.085,5.4,10),poleMat);pole.position.set(x,2.7,z);pole.castShadow=true;group.add(pole);
+  const arm=new THREE.Mesh(new THREE.BoxGeometry(4.4,.09,.09),poleMat);arm.position.set(x-2.2,5.32,z);arm.rotation.z=-.02;group.add(arm);
+  const head=new THREE.Mesh(new THREE.BoxGeometry(.34,.92,.3),lampMat);head.position.set(x-4.25,4.84,z);head.castShadow=true;group.add(head);
+  const red=new THREE.Mesh(new THREE.SphereGeometry(.09,12,10),new THREE.MeshBasicMaterial({color:'#ff2848',toneMapped:false}));red.position.set(x-4.25,5.12,z+.16);group.add(red);
+  const halo=new THREE.Sprite(new THREE.SpriteMaterial({map:getLampGlowTexture(),color:'#ff2848',transparent:true,opacity:.5,blending:THREE.AdditiveBlending,depthWrite:false}));halo.position.set(x-4.25,5.12,z+.2);halo.scale.set(.9,.9,1);group.add(halo);
+  for(const [oy,tone] of [[-.29,'#ffb43c'],[.07,'#39ff8a']]){const dark=new THREE.Mesh(new THREE.SphereGeometry(.075,10,8),mat(tone,.4,.2));dark.position.set(x-4.25,4.84+oy,z+.15);group.add(dark);}
+}
+
 export async function createWorld(onProgress = () => {}) {
   await loadPbrTextureSets(onProgress);
   const scene = new THREE.Scene();
@@ -708,6 +776,34 @@ export async function createWorld(onProgress = () => {}) {
     for(let rib=0;rib<5;rib++){const rx=x-.3+rib*.15;box(.035,.78,.025,manholeEdge,rx,.54,z-.39,city);}
     buildingColliders.push({ type: 'box', minX: x - .48, maxX: x + .48, minZ: z - .48, maxZ: z + .48 });
   }
+  // Curb bollards keep the pavement edge readable and give the wet street a
+  // line of small cyan reflections. Instanced so the extra detail is cheap.
+  const bollardPositions=[];
+  for(let bz=-42;bz<=42;bz+=6){if(Math.abs(bz+8)<3||Math.abs(bz-8)<3)continue;bollardPositions.push([-9.55,bz],[9.55,bz]);}
+  const postMat=detailedSurface('#202c34','metal',821,.42,.7),bandMat=glowMat('#2b4a52',.3,.4,'#3fe8ff',1.6);
+  const postMesh=new THREE.InstancedMesh(new THREE.CylinderGeometry(.07,.1,.82,10),postMat,bollardPositions.length);
+  const bandMesh=new THREE.InstancedMesh(new THREE.CylinderGeometry(.083,.083,.035,10),bandMat,bollardPositions.length);
+  const dummy=new THREE.Object3D();
+  bollardPositions.forEach(([bx,bz],i)=>{dummy.position.set(bx,.41,bz);dummy.updateMatrix();postMesh.setMatrixAt(i,dummy.matrix);dummy.position.set(bx,.62,bz);dummy.updateMatrix();bandMesh.setMatrixAt(i,dummy.matrix);});
+  postMesh.instanceMatrix.needsUpdate=true;bandMesh.instanceMatrix.needsUpdate=true;postMesh.castShadow=true;postMesh.receiveShadow=true;city.add(postMesh,bandMesh);
+  // A rooftop surveillance hologram anchors the skyline and casts magenta
+  // light onto the wet facades below.
+  const holoBuilding=buildings.filter(b=>b.x<0&&b.z<0).sort((a,b)=>Math.hypot(a.x,a.z)-Math.hypot(b.x,b.z))[0]||buildings[0];
+  const holoScreen=addHoloBillboard(city,holoBuilding.x,holoBuilding.h+3.3,holoBuilding.z+holoBuilding.d/2-.05,0,5.2,6.5);
+  const holoLight=new THREE.PointLight('#ff3f9b',26,26,2);holoLight.position.set(holoBuilding.x,holoBuilding.h+2,holoBuilding.z+holoBuilding.d/2+1.2);city.add(holoLight);
+  // Low-altitude traffic follows the open street canyon. Cars are deliberately
+  // simple silhouettes; their light bars and engine glow carry the read at night.
+  const traffic=[];
+  for(const [tx,ty,tz,speed,dir,color,accent,offset] of [
+    [-3.4,10.8,0,13,-1,'#202a33','#46e9ff',12],
+    [3.8,13.6,0,9,1,'#2b2230','#ff3f9b',58],
+    [-2.2,16.2,0,17,1,'#1c252b','#7fffe0',92],
+    [4.8,9.4,0,8,-1,'#2f2a22','#ffc45e',124]
+  ]){
+    const car=makeHoverCar(color,accent,offset);car.position.set(tx,ty,tz);car.rotation.y=dir>0?Math.PI:0;city.add(car);
+    traffic.push({car,x:tx,y:ty,dir,speed,offset,phase:offset*.37});
+  }
+  addTrafficSignal(city,8.7,-8.8);
   for (let i = 0; i < 26; i++) {
     const a = i / 26 * Math.PI * 2, r = 62 + (i % 4) * 6, h = 22 + (i * 7 % 30);
     box(7, h, 7, getDistantFacadeMaterial(i), Math.sin(a) * r, h / 2, Math.cos(a) * r, city);
@@ -729,6 +825,17 @@ export async function createWorld(onProgress = () => {}) {
   const environment = new EnvironmentSystem(scene,camera,hemisphere,sun,softwareRenderer);
   return {
     scene, camera, renderer, composer, city, buildingColliders, environment, pbrTextureKinds:Object.keys(pbrTextureSets),
+    update(dt) {
+      const t=performance.now()*.001,span=150;
+      for(const item of traffic){
+        const p=((item.offset+t*item.speed)%span+span)%span;
+        const z=item.dir>0?-span/2+p:span/2-p;
+        item.car.position.set(item.x,item.y+Math.sin(t*.8+item.phase)*.22,z);
+        item.car.rotation.z=Math.sin(t*.6+item.phase)*.035;
+        item.car.rotation.x=Math.sin(t*.5+item.phase)*.02;
+      }
+      if(holoScreen)holoScreen.material.opacity=.78+Math.sin(t*7.5)*.04+Math.sin(t*1.9)*.05;
+    },
     resize() {
       camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
       renderer.setSize(innerWidth,innerHeight);const quality=localStorage.getItem('ns_quality')||'high';const software=!!renderer.softwareRenderer;renderer.setPixelRatio(software?Math.min(devicePixelRatio,.8):quality==='performance'?.85:quality==='balanced'?Math.min(devicePixelRatio,1.25):Math.min(devicePixelRatio,matchMedia('(pointer: coarse)').matches?1.35:1.5));renderer.shadowMap.enabled=!software&&quality!=='performance';composer.setSize(innerWidth,innerHeight);
