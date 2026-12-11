@@ -28,6 +28,10 @@ try {
   if (requiredPbrKinds.some(kind => !pbrKinds.includes(kind))) throw new Error('Missing scanned PBR material sets: ' + requiredPbrKinds.filter(kind => !pbrKinds.includes(kind)).join(', '));
   console.log('PASS: scanned CC0 PBR maps loaded for asphalt, concrete, brick, wood, bark and metal');
   console.log('PASS: desktop game startup and canvas render');
+  await page.screenshot({ path: 'artifacts/desktop-start.png' });
+  await page.evaluate(() => window.__NEON_STREETS_TEST__.game.attack());
+  await page.waitForTimeout(90);
+  await page.screenshot({ path: 'artifacts/desktop-attack.png' });
   await page.locator('#saveBtn').click();
   await page.locator('#saveOverlay:not(.hidden)').waitFor({ state: 'visible' });
   await page.locator('#historyDistrictInput').fill('999');
