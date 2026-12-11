@@ -28,6 +28,16 @@ export class EnvironmentSystem {
     const snowGeo=new THREE.BufferGeometry();snowGeo.setAttribute('position',new THREE.BufferAttribute(this.snowPositions,3));
     this.snow=new THREE.Points(snowGeo,new THREE.PointsMaterial({color:'#eaf7ff',size:.085,transparent:true,opacity:.9,sizeAttenuation:true}));
     this.snow.frustumCulled=false;this.snow.visible=false;scene.add(this.snow);
+    // Expanding rings where rain strikes the wet asphalt. A small local set is
+    // enough: they respawn around the player and keep the street alive.
+    this.rippleCount=softwareRenderer?10:26;this.rippleGroup=new THREE.Group();this.ripples=[];
+    const rippleGeo=new THREE.RingGeometry(.18,.24,20);
+    for(let i=0;i<this.rippleCount;i++){
+      const mat=new THREE.MeshBasicMaterial({color:'#b9e6ff',transparent:true,opacity:0,blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide,toneMapped:false});
+      const mesh=new THREE.Mesh(rippleGeo,mat);mesh.rotation.x=-Math.PI/2;mesh.renderOrder=2;this.rippleGroup.add(mesh);
+      this.ripples.push({mesh,age:Math.random()*.9,life:.5+Math.random()*.6});
+    }
+    this.rippleGroup.visible=false;scene.add(this.rippleGroup);
     const sunCanvas=document.createElement('canvas');sunCanvas.width=sunCanvas.height=256;const sunCtx=sunCanvas.getContext('2d');const sunGradient=sunCtx.createRadialGradient(128,128,18,128,128,126);sunGradient.addColorStop(0,'rgba(255,255,238,1)');sunGradient.addColorStop(.22,'rgba(255,226,145,.92)');sunGradient.addColorStop(.52,'rgba(255,174,70,.28)');sunGradient.addColorStop(1,'rgba(255,150,60,0)');sunCtx.fillStyle=sunGradient;sunCtx.fillRect(0,0,256,256);const sunTexture=new THREE.CanvasTexture(sunCanvas);sunTexture.colorSpace=THREE.SRGBColorSpace;
     this.sunVisual=new THREE.Group();this.sunDisc=new THREE.Mesh(new THREE.SphereGeometry(2.15,32,24),new THREE.MeshBasicMaterial({color:'#fff0b3',map:null}));this.sunGlow=new THREE.Sprite(new THREE.SpriteMaterial({map:sunTexture,color:'#ffd78b',transparent:true,opacity:.92,depthWrite:false,blending:THREE.AdditiveBlending}));this.sunGlow.scale.set(15,15,1);this.sunVisual.add(this.sunGlow,this.sunDisc);this.sunVisual.renderOrder=2;scene.add(this.sunVisual);
     // A gradient sky dome replaces the flat clear color. At night it carries a
@@ -83,10 +93,26 @@ export class EnvironmentSystem {
     if(this.weather==='rain'){
       for(let i=0;i<this.rainCount;i++){const n=i*6;this.rainPositions[n]+=dt*1.1;this.rainPositions[n+1]-=dt*25;this.rainPositions[n+3]+=dt*1.1;this.rainPositions[n+4]-=dt*25;if(this.rainPositions[n+1]<0)this.resetRain(i);}
       this.rain.position.set(center?.x||0,0,center?.z||0);this.rain.geometry.attributes.position.needsUpdate=true;
+      this.rippleGroup.visible=true;
+      const px=center?.x||0,pz=center?.z||0;
+      for(const ripple of this.ripples){
+        ripple.age+=dt;
+        if(ripple.age>ripple.life){
+          ripple.age=0;ripple.life=.55+Math.random()*.55;
+          const angle=Math.random()*Math.PI*2,radius=2+Math.random()*11;
+          ripple.mesh.position.set(px+Math.cos(angle)*radius,.115,pz+Math.sin(angle)*radius);
+        }
+        const t=Math.min(1,ripple.age/ripple.life);
+        ripple.mesh.scale.setScalar(.55+t*1.1);
+        ripple.mesh.material.opacity=(1-t)*.3;
+      }
     }else if(this.weather==='snow'){
+      this.rippleGroup.visible=false;
       for(let i=0;i<this.snowCount;i++){const n=i*3;this.snowPositions[n]+=Math.sin(performance.now()*.0005+i)*dt*.22;this.snowPositions[n+1]-=dt*(.7+(i%7)*.12);if(this.snowPositions[n+1]<0)this.resetSnow(i);}
       this.snow.position.set(center?.x||0,0,center?.z||0);this.snow.geometry.attributes.position.needsUpdate=true;
+    }else{
+      this.rippleGroup.visible=false;
     }
   }
-  dispose(){this.scene.remove(this.rain,this.snow,this.sunVisual,this.skyDome);this.sunDisc.geometry.dispose();this.sunDisc.material.dispose();this.sunGlow.material.map?.dispose();this.sunGlow.material.dispose();this.skyDome.geometry.dispose();this.skyDome.material.dispose();this.rain.geometry.dispose();this.rain.material.dispose();this.snow.geometry.dispose();this.snow.material.dispose();}
+  dispose(){this.scene.remove(this.rain,this.snow,this.rippleGroup,this.sunVisual,this.skyDome);this.sunDisc.geometry.dispose();this.sunDisc.material.dispose();this.sunGlow.material.map?.dispose();this.sunGlow.material.dispose();this.skyDome.geometry.dispose();this.skyDome.material.dispose();this.rain.geometry.dispose();this.rain.material.dispose();this.snow.geometry.dispose();this.snow.material.dispose();for(const ripple of this.ripples){ripple.mesh.material.dispose();}this.ripples[0]?.mesh.geometry.dispose();}
 }

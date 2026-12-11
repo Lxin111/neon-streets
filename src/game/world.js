@@ -484,7 +484,71 @@ function makeStreetLamp(group,x,z){
   halo.position.set(x+.76,4.3,z);halo.scale.set(1.38,1.38,1);group.add(halo);
   const light=new THREE.PointLight('#42dfff',15,12,2);light.position.set(x+.76,4.05,z);group.add(light);
 }
+// A lit bus shelter turns the east sidewalk into a believable waiting place
+// and adds a human-scale glass/metal silhouette against the neon storefronts.
+function addBusShelter(group,x,z){
+  const frame=detailedSurface('#1d2830','metal',851,.4,.72),seatMat=detailedSurface('#3c4b4f','metal',852,.6,.45);
+  const glass=new THREE.MeshStandardMaterial({color:'#9bc6d2',transparent:true,opacity:.16,roughness:.15,metalness:.4,depthWrite:false,side:THREE.DoubleSide});
+  const warm=glowMat('#2a2b22',.4,.3,'#ffe0a8',1.8),cool=glowMat('#12262c',.4,.4,'#3fe8ff',1.4);
+  for(const dz of [-1.9,1.9]){
+    box(.09,2.55,.09,frame,x-1.35,1.28,z+dz,group);
+    box(.09,2.55,.09,frame,x+1.2,1.28,z+dz,group);
+  }
+  box(2.72,.09,4.1,frame,x-.075,2.6,z,group);
+  const roof=new THREE.Mesh(new THREE.PlaneGeometry(2.52,3.9),glass);roof.rotation.x=-Math.PI/2;roof.position.set(x-.075,2.655,z);roof.renderOrder=2;group.add(roof);
+  const back=new THREE.Mesh(new THREE.PlaneGeometry(3.95,2.25),glass);back.rotation.y=Math.PI/2;back.position.set(x+1.2,1.28,z);back.renderOrder=2;group.add(back);
+  for(const dz of [-1.95,0,1.95])box(.05,2.32,.06,frame,x+1.19,1.3,z+dz,group);
+  box(2.2,.09,.46,seatMat,x+.58,.56,z,group);box(2.2,.08,.1,frame,x+.58,.98,z+.28,group);
+  for(const dz of [-.8,.8]){box(.08,.5,.08,frame,x+.58,.3,z+dz,group);box(.08,.5,.08,frame,x+.02,.3,z+dz,group);}
+  // Warm strip light under the roof and a cool route beacon.
+  box(1.9,.035,.06,warm,x-.05,2.52,z,group);
+  box(.05,1.5,.16,cool,x-1.4,1.55,z-1.85,group);
+  // Backlit route poster on the rear glass.
+  const poster=new THREE.Mesh(new THREE.PlaneGeometry(1.08,1.68),new THREE.MeshBasicMaterial({map:neonSignTexture('夜行','#ff4f9e'),transparent:true,opacity:.92,toneMapped:false,side:THREE.DoubleSide}));
+  poster.rotation.y=-Math.PI/2;poster.position.set(x+1.1,1.32,z-.95);poster.renderOrder=3;group.add(poster);
+  box(1.2,1.82,.06,frame,x+1.16,1.32,z-.95,group);
+  const spill=new THREE.PointLight('#ff74b8',6,4.5,2);spill.position.set(x+.7,1.3,z-.95);group.add(spill);
+  return {type:'box',minX:x-1.45,maxX:x+1.3,minZ:z-2.1,maxZ:z+2.1};
+}
 // --- Street life: hover traffic, a rooftop surveillance hologram and curb furniture ---
+// Rooftops are visible from street level, so a little HVAC/antenna clutter
+// breaks the flat-box skyline without touching gameplay space.
+function addRooftopDetails(group,buildings){
+  const acMat=detailedSurface('#59636a','metal',841,.58,.5),rustMat=detailedSurface('#5d493b','metal',842,.84,.32),ductMat=detailedSurface('#354046','metal',843,.5,.72);
+  const beaconMat=glowMat('#2a0a0c',.4,.3,'#ff2848',2.4),neonCyan=glowMat('#12262c',.4,.4,'#3fe8ff',1.5),neonPink=glowMat('#2a1020',.4,.4,'#ff3f9b',1.5);
+  const acSizes=[[.9,.55,.8],[1.15,.7,.9],[.7,.45,.65]];
+  const antennaMat=detailedSurface('#202a2f','metal',844,.46,.78);
+  buildings.filter(b=>b.h>7&&Math.hypot(b.x,b.z)<44).forEach((b,idx)=>{
+    if(idx%3===2)return;
+    const count=1+(idx%2);
+    for(let k=0;k<count;k++){
+      const [w,h,d]=acSizes[(idx+k)%acSizes.length];
+      const ox=((((idx*29+k*47)%100)/100)-.5)*b.w*.44;
+      const oz=((((idx*53+k*31)%100)/100)-.5)*b.d*.44;
+      box(w,h,d,idx%4===0?rustMat:acMat,b.x+ox,b.h+h/2,b.z+oz,group);
+      box(w*.7,.04,d*.7,ductMat,b.x+ox,b.h+h+.025,b.z+oz,group);
+    }
+    if(idx%4===0){
+      const ox=((idx*37)%40/40-.5)*b.w*.5,oz=((idx*23)%40/40-.5)*b.d*.5;
+      const mast=new THREE.Mesh(new THREE.CylinderGeometry(.035,.055,3.1+(idx%3)*.6,8),antennaMat);
+      mast.position.set(b.x+ox,b.h+1.55+(idx%3)*.3,b.z+oz);mast.castShadow=true;group.add(mast);
+      for(const height of [1.1,1.9])box(.7,.035,.035,antennaMat,b.x+ox,b.h+height,b.z+oz,group);
+      const beacon=new THREE.Mesh(new THREE.SphereGeometry(.07,10,8),beaconMat);beacon.position.set(b.x+ox,b.h+3.1+(idx%3)*.6,b.z+oz);group.add(beacon);
+    }
+    if(idx%5===0){
+      const ox=((idx*41)%30/30-.5)*b.w*.4,oz=((idx*19)%30/30-.5)*b.d*.4;
+      const tank=new THREE.Mesh(new THREE.CylinderGeometry(.62,.62,1.25,14),rustMat);
+      tank.position.set(b.x+ox,b.h+1.35,b.z+oz);tank.castShadow=true;group.add(tank);
+      const cap=new THREE.Mesh(new THREE.ConeGeometry(.7,.3,14),ductMat);cap.position.set(b.x+ox,b.h+2.12,b.z+oz);group.add(cap);
+      for(const [lx,lz] of [[-.4,-.4],[.4,-.4],[-.4,.4],[.4,.4]])box(.07,.7,.07,antennaMat,b.x+ox+lx,b.h+.35,b.z+oz+lz,group);
+    }
+    if(idx%4===1){
+      const tone=idx%8===1?neonCyan:neonPink;
+      const strip=new THREE.Mesh(new THREE.BoxGeometry(b.w*.86,.035,.04),tone);
+      strip.position.set(b.x,b.h+.03,b.z+(b.z>0?-b.d/2-.06:b.d/2+.06));group.add(strip);
+    }
+  });
+}
 function makeHoverCar(color,accent,seed=1){
   const group=new THREE.Group();
   const shell=new THREE.MeshStandardMaterial({color,roughness:.34,metalness:.58,emissive:color,emissiveIntensity:.16});
@@ -690,6 +754,7 @@ export async function createWorld(onProgress = () => {}) {
     makeVendingMachine(city, vx, vz, ry, tone, id);
     buildingColliders.push({ type: 'box', minX: vx - .64, maxX: vx + .64, minZ: vz - .64, maxZ: vz + .64 });
   }
+  buildingColliders.push(addBusShelter(city,11.5,-16.5));
   onProgress(12, '正在生成街区建筑与楼层立面…');
   await yieldToUI();
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
@@ -725,6 +790,7 @@ export async function createWorld(onProgress = () => {}) {
     addNeonSign(city, signX, Math.min(b.h * .56, 3.1 + (i % 3) * 1.35), signZ, rotationY, text, color, 1.3, 2.6);
     addWetGlow(city, signX, signZ, color, faceX ? -Math.sign(signX) : 0, faceX ? 0 : -Math.sign(signZ));
   }
+  addRooftopDetails(city,buildings);
   const trunk = detailedSurface('#59483a','bark',21,.96), leaves = detailedSurface('#435d4c','foliage',22,.94), bench = detailedSurface('#564b3e','wood',23,.88), bin = detailedSurface('#34484a','metal',24,.48,.58);
   for (const [x, z] of [[-13, -13], [13, -13], [-13, 13], [13, 13], [-29, 0], [29, 0], [0, 29], [0, -29]]) {
     const t = new THREE.Mesh(new THREE.CylinderGeometry(.18, .24, 2, 12), trunk);
