@@ -181,14 +181,21 @@ function addNeonSign(group, x, y, z, rotationY, text, color, width = 1.35, heigh
     new THREE.BoxGeometry(width + .16, height + .16, .1),
     detailedSurface('#0b1117', 'metal', 901, .42, .74)
   );
-  backing.position.z = -.07;
+  // Signs hang slightly proud of the facade on brackets so wrapped window
+  // panes never poke through the artwork.
+  backing.position.z = .11;
   backing.castShadow = true;
   holder.add(backing);
+  for (const side of [-1, 1]) {
+    const bracket = new THREE.Mesh(new THREE.BoxGeometry(.05, .05, .22), detailedSurface('#2a353c', 'metal', 902, .38, .8));
+    bracket.position.set(side * (width * .34), side * (height * .36), .025);
+    holder.add(bracket);
+  }
   const face = new THREE.Mesh(
     new THREE.PlaneGeometry(width, height),
     new THREE.MeshBasicMaterial({ map: neonSignTexture(text, color), transparent: true, toneMapped: false, side: THREE.DoubleSide })
   );
-  face.position.z = .005;
+  face.position.z = .163;
   holder.add(face);
   group.add(holder);
   return holder;
@@ -251,32 +258,80 @@ function makeBuilding(group,x,z,w,d,h,color,seed){
   const neonColors=['#12dfff','#ff3f9b','#a66bff','#ffb84d'],neon=neonColors[seed%neonColors.length];
   box(w,h,d,wall,x,h/2,z,group);box(w+.24,.22,d+.24,trim,x,h,z,group);box(w+.12,.12,d+.12,dark,x,.18,z,group);
   const floors=Math.max(2,Math.floor(h/2.45));
+  // Facades are generated on all four sides. The old build only dressed the +Z
+  // wall, so turning the camera exposed huge blank slabs; wrapping windows and
+  // AC units around keeps every street angle believable.
+  const addFacade=(axis,dir,span)=>{
+    const count=Math.max(2,Math.floor(span/1.55));
+    for(let floor=0;floor<floors;floor++){
+      const y=1.05+floor*2.25;if(y>h-.6)continue;
+      for(let i=0;i<count;i++){
+        const along=-span/2+.78+i*1.55;
+        const lit=((seed*13+(axis==='x'?4:0)+floor*7+i*3)%9)<6;
+        const pane=lit
+          ? glowMat('#1b3c50',.16,.65,(i+floor+(axis==='x'?1:0))%4===0?'#ff8b45':neon,.45+((i+seed)%3)*.16)
+          : mat('#101a27',.16,.65);
+        if(axis==='z'){
+          const px=x+along,pz=z+dir*(d/2+.055);
+          box(.72,1.12,.075,pane,px,y,pz,group);
+          box(.78,.07,.1,dark,px,y-.6,z+dir*(d/2+.09),group);
+          if(i%2===0)box(.035,1.16,.085,trim,px+.39,y,z+dir*(d/2+.1),group);
+          if(floor%2===1&&i%2===0){
+            box(.62,.34,.28,dark,px,y-.18,z+dir*(d/2+.16),group);
+            box(.7,.055,.32,trim,px,y+.02,z+dir*(d/2+.18),group);
+            for(let vent=0;vent<4;vent++)box(.48,.018,.018,trim,px,y-.28+vent*.065,z+dir*(d/2+.315),group);
+            box(.12,.08,.06,glowMat('#263d4b',.28,.5,neon,.45),px+.38,y-.2,z+dir*(d/2+.2),group);
+          }
+        }else{
+          const pz=z+along,px=x+dir*(w/2+.055);
+          box(.075,1.12,.72,pane,px,y,pz,group);
+          box(.1,.07,.78,dark,x+dir*(w/2+.09),y-.6,pz,group);
+          if(i%2===0)box(.085,1.16,.035,trim,x+dir*(w/2+.1),y,pz+.39,group);
+          if(floor%2===1&&i%2===0){
+            box(.28,.34,.62,dark,x+dir*(w/2+.16),y-.18,pz,group);
+            box(.32,.055,.7,trim,x+dir*(w/2+.18),y+.02,pz,group);
+            for(let vent=0;vent<4;vent++)box(.018,.018,.48,trim,x+dir*(w/2+.315),y-.28+vent*.065,pz,group);
+            box(.06,.08,.12,glowMat('#263d4b',.28,.5,neon,.45),x+dir*(w/2+.2),y-.2,pz+.38,group);
+          }
+        }
+      }
+      if(floor%2===0){
+        const strip=glowMat('#162c3b',.3,.65,neon,.8);
+        if(axis==='z')box(w*.82,.035,.1,strip,x,y+.78,z+dir*(d/2+.12),group);
+        else box(.1,.035,d*.82,strip,x+dir*(w/2+.12),y+.78,z,group);
+      }
+    }
+  };
+  for(const dir of [-1,1])addFacade('z',dir,w);
+  for(const dir of [-1,1])addFacade('x',dir,d);
   for(let floor=0;floor<floors;floor++){
     const y=1.05+floor*2.25;if(y>h-.6)continue;
     box(w+.08,.075,d+.08,trim,x,y+.68,z,group);
-    const count=Math.max(2,Math.floor(w/1.55));
-    for(let i=0;i<count;i++){
-      const wx=x-w/2+.78+i*1.55,lit=((seed*13+floor*7+i*3)%9)<6;
-      const pane=lit
-        ? glowMat('#1b3c50',.16,.65,(i+floor)%4===0?'#ff8b45':neon,.45+((i+seed)%3)*.16)
-        : mat('#101a27',.16,.65);
-      box(.72,1.12,.075,pane,wx,y,z+d/2+.055,group);
-      box(.78,.07,.1,dark,wx,y-.6,z+d/2+.09,group);
-      if(i%2===0)box(.035,1.16,.085,trim,wx+.39,y,z+d/2+.1,group);
-      if(floor%2===1&&i%2===0){
-        box(.62,.34,.28,dark,wx,y-.18,z+d/2+.16,group);
-        box(.7,.055,.32,trim,wx,y+.02,z+d/2+.18,group);
-        for(let vent=0;vent<4;vent++)box(.48,.018,.018,trim,wx,y-.28+vent*.065,z+d/2+.315,group);
-        box(.12,.08,.06,glowMat('#263d4b',.28,.5,neon,.45),wx+.38,y-.2,z+d/2+.2,group);
-      }
-    }
-    if(floor%2===0) box(w*.82,.035,.1,glowMat('#162c3b',.3,.65,neon,.8),x,y+.78,z+d/2+.12,group);
   }
   for(const side of [-1,1])box(.16,h*.82,.22,trim,x+side*(w/2-.12),h*.43,z+d/2+.12,group);
   box(w*.74,.52,.16,dark,x,h*.7,z+d/2+.16,group);
   box(w*.64,.29,.19,glowMat('#182b3b',.25,.5,neon,1.35),x,h*.7,z+d/2+.27,group);
   for(let k=0;k<3;k++)box(.38,.55,.42,trim,x-w*.25+k*w*.25,h+.28,z,group);
   box(w+.18,.055,.14,glowMat('#182d3d',.25,.7,neon,.9),x,h+.13,z+d/2,group);
+  // Roof clutter breaks the perfect box silhouette against the sky: water
+  // tanks, vent stacks and antennas read as a lived-in megacity skyline.
+  const tankMat=detailedSurface('#4a5a61','metal',seed+41,.48,.62), tankCap=mat('#252f34',.52,.42);
+  const tankX=x+(seed%2?w*.27:-w*.27), tankZ=z+(seed%3===0?-d*.25:d*.25), tankY=h+.96;
+  const tank=new THREE.Mesh(new THREE.CylinderGeometry(.52,.58,1.15,16),tankMat);
+  tank.position.set(tankX,tankY,tankZ);tank.castShadow=true;tank.receiveShadow=true;group.add(tank);
+  const tankTop=new THREE.Mesh(new THREE.ConeGeometry(.58,.28,16),tankCap);
+  tankTop.position.set(tankX,tankY+.71,tankZ);tankTop.castShadow=true;group.add(tankTop);
+  for(const lx of [-.34,.34])for(const lz of [-.34,.34])box(.055,.52,.055,tankCap,tankX+lx,h+.26,tankZ+lz,group);
+  for(let v=0;v<2;v++){
+    const vy=h+.35+v*.28,vx=x+(seed%3?-1:1)*(w*.36)+v*.55,vz=z-(seed%2?1:-1)*d*.33;
+    box(.42,.28,.3,trim,vx,vy,vz,group);box(.5,.05,.36,tankCap,vx,vy+.16,vz,group);
+  }
+  if(seed%2===0){
+    const mast=new THREE.Mesh(new THREE.CylinderGeometry(.028,.045,2.4,8),tankCap);
+    mast.position.set(x-w*.36,h+1.2,z-d*.36);mast.castShadow=true;group.add(mast);
+    const beacon=new THREE.Mesh(new THREE.SphereGeometry(.065,8,6),glowMat('#3a0b12',.4,.2,'#ff2038',2.4));
+    beacon.position.set(x-w*.36,h+2.44,z-d*.36);group.add(beacon);
+  }
 }
 let lampGlowTexture=null;
 function getLampGlowTexture(){
@@ -373,6 +428,14 @@ export async function createWorld(onProgress = () => {}) {
   box(18, .16, 110, asphalt, 0, -.015, 0, city); box(110, .16, 18, asphalt, 0, -.01, 0, city);
   box(4, .17, 110, sidewalk, -11, -.005, 0, city); box(4, .17, 110, sidewalk, 11, -.005, 0, city);
   box(110, .17, 4, sidewalk, 0, -.005, -11, city); box(110, .17, 4, sidewalk, 0, -.005, 11, city);
+  // Raised curb stones separate the road from the pavement and catch the neon
+  // highlights, which reads much more like a real street than a flat slab edge.
+  const curbMat = detailedSurface('#8a8b83','concrete',15,.7,.04);
+  for (const s of [-1,1]) {
+    box(.24,.16,46,curbMat,s*9.05,.09,s*32,city);
+    box(46,.16,.24,curbMat,s*32,.09,s*9.05,city);
+    box(.26,.16,.26,curbMat,s*9.05,.09,s*9.05,city);
+  }
   for (let z = -48; z <= 48; z += 5) box(.12, .025, 2.1, lane, 0, .09, z, city);
   for (let x = -48; x <= 48; x += 5) box(2.1, .025, .12, lane, x, .09, 0, city);
   // Puddles are simple meshes with clear-coat reflections: cheap, but they
@@ -453,6 +516,25 @@ export async function createWorld(onProgress = () => {}) {
     buildingColliders.push({ type: 'circle', x, z, r: 1.12 });
   }
   for (const [x, z] of [[-9, -9], [9, -9], [-9, 9], [9, 9], [-20, 0], [20, 0], [0, 20], [0, -20]]) { makeStreetLamp(city, x, z); buildingColliders.push({ type: 'circle', x: x + .38, z, r: .48 }); }
+  // Sagging utility cables overhead complete the alley read and give the eye
+  // something to follow into the fog.
+  const cableMat=mat('#0a0d11',.58,.35);
+  for(const [cz,cy,sag] of [[-15,6.4,.72],[-27,7.6,.9],[13,6.9,.66],[25,7.2,.84]]){
+    const curve=new THREE.CatmullRomCurve3([
+      new THREE.Vector3(-13.7,cy,cz),new THREE.Vector3(-6,cy-sag*.7,cz),
+      new THREE.Vector3(0,cy-sag,cz),new THREE.Vector3(6,cy-sag*.7,cz),
+      new THREE.Vector3(13.7,cy,cz)
+    ]);
+    city.add(new THREE.Mesh(new THREE.TubeGeometry(curve,28,.022,5,false),cableMat));
+  }
+  for(const [cx,cy,sag] of [[-15,6.1,.6],[15,6.6,.75]]){
+    const curve=new THREE.CatmullRomCurve3([
+      new THREE.Vector3(cx,cy,-13.7),new THREE.Vector3(cx,cy-sag*.7,-6),
+      new THREE.Vector3(cx,cy-sag,0),new THREE.Vector3(cx,cy-sag*.7,6),
+      new THREE.Vector3(cx,cy,13.7)
+    ]);
+    city.add(new THREE.Mesh(new THREE.TubeGeometry(curve,28,.02,5,false),cableMat));
+  }
   // Weathered cast-iron manholes and storm drains add readable street-scale detail.
   const manholeMat=detailedSurface('#4b5558','metal',811,.68,.72),manholeEdge=detailedSurface('#202a2e','metal',812,.46,.82);
   for(const [x,z] of [[-4.8,-5.6],[4.8,5.6],[-5.4,4.2],[5.4,-4.2]]){
@@ -487,8 +569,6 @@ export async function createWorld(onProgress = () => {}) {
   }
   onProgress(78, '正在布置街灯、树木与街道设施…');
   await yieldToUI();
-  const groundGrid = new THREE.GridHelper(120, 60, '#687579', '#687579');
-  groundGrid.position.y = -.01; groundGrid.material.opacity = .12; groundGrid.material.transparent = true; scene.add(groundGrid);
   onProgress(88, '正在配置阴影、霓虹光效与画面后处理…');
   await yieldToUI();
   const composer=new EffectComposer(renderer);

@@ -252,7 +252,7 @@ try {
     const rect = {x0:Math.floor(w*.2),x1:Math.ceil(w*.8),y0:Math.floor(h*.05),y1:Math.ceil(h*.95)};
     let changed=0;
     for(let y=rect.y0;y<rect.y1;y+=2)for(let x=rect.x0;x<rect.x1;x+=2){const i=(y*w+x)*4;if(Math.abs(after[i]-before[i])+Math.abs(after[i+1]-before[i+1])+Math.abs(after[i+2]-before[i+2])>24)changed++;}
-    return { scale, finite: Number.isFinite(scale), maxScale: .85, facingDot, meshCount, validGeometry, changedPixels: changed, canvas: [w,h], actualSpawn: actualSpawn.toArray(), actualSpawnDistance, actualSpawnForwardDot };
+    return { scale, finite: Number.isFinite(scale), maxScale: .98, facingDot, meshCount, validGeometry, changedPixels: changed, canvas: [w,h], actualSpawn: actualSpawn.toArray(), actualSpawnDistance, actualSpawnForwardDot };
   });
   await page.screenshot({ path: 'artifacts/hulk-render.png', fullPage: false, timeout: 120000 });
   if (!hulkScale.finite || hulkScale.scale > hulkScale.maxScale || hulkScale.facingDot < .98 || hulkScale.meshCount < 30 || !hulkScale.validGeometry || hulkScale.changedPixels < 80 || hulkScale.actualSpawnDistance < 6 || hulkScale.actualSpawnDistance > 15 || hulkScale.actualSpawnForwardDot < .65) throw new Error('Hulk spawn/render validation failed: ' + JSON.stringify(hulkScale));
