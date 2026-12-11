@@ -506,8 +506,16 @@ refreshFirstPersonWeapon(){
   const leather=new THREE.MeshStandardMaterial({color:'#493326',metalness:.05,roughness:.88});
   const gold=new THREE.MeshStandardMaterial({color:'#c69b4d',metalness:.88,roughness:.22});
   const glow=(color)=>new THREE.MeshStandardMaterial({color,metalness:.7,roughness:.18,emissive:color,emissiveIntensity:.8});
-  add(new THREE.BoxGeometry(.17,.5,.17),new THREE.MeshStandardMaterial({color:'#252b32',roughness:.72,metalness:.25}),[.48,-.7,-.78],[.16,0,-.14]);
-  add(new THREE.BoxGeometry(.16,.17,.16),leather,[.43,-.9,-1.0],[.1,0,-.1]);
+  const sleeve=new THREE.MeshStandardMaterial({color:'#161c22',roughness:.74,metalness:.08});
+  if(id!=='ak'){
+    const elbow=new THREE.Vector3(.62,-1.2,-.6),wrist=new THREE.Vector3(.43,-.82,-1.01);
+    const forearmDir=wrist.clone().sub(elbow),forearmLength=forearmDir.length();
+    const forearm=add(new THREE.CylinderGeometry(.048,.064,forearmLength,12),sleeve,[(elbow.x+wrist.x)/2,(elbow.y+wrist.y)/2,(elbow.z+wrist.z)/2]);
+    forearm.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),forearmDir.normalize());
+    add(new THREE.CapsuleGeometry(.051,.09,4,10),leather,[.43,-.8,-1.0],[0,0,.18]);
+    for(let finger=0;finger<4;finger++)add(new THREE.CapsuleGeometry(.016,.055,3,8),leather,[.478,-.848+finger*.034,-1.0],[0,0,Math.PI/2]);
+    add(new THREE.CapsuleGeometry(.018,.06,3,8),leather,[.382,-.79,-.985],[.2,.5,.9]);
+  }
   if(id==='ak'){
     add(new THREE.BoxGeometry(.19,.22,.58),darkSteel,[.42,-.39,-.79]);
     add(new THREE.BoxGeometry(.17,.16,.28),leather,[.42,-.43,-.37]);

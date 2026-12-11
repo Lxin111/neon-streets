@@ -125,6 +125,74 @@ function flushBoxBatches(group) {
   }
   batches.clear();
 }
+const signTextureCache = new Map();
+function neonSignTexture(text, color) {
+  const key = text + '|' + color;
+  if (signTextureCache.has(key)) return signTextureCache.get(key);
+  const canvas = document.createElement('canvas');
+  canvas.width = 256;
+  canvas.height = 512;
+  const ctx = canvas.getContext('2d');
+  ctx.fillStyle = '#05090d';
+  ctx.fillRect(0, 0, 256, 512);
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 9;
+  ctx.shadowColor = color;
+  ctx.shadowBlur = 30;
+  ctx.strokeRect(11, 11, 234, 490);
+  const chars = [...text];
+  const fontSize = Math.min(150, Math.floor(340 / Math.max(1, chars.length)));
+  const step = fontSize * 1.12;
+  const startY = 250 - (chars.length - 1) * step * .5;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  for (let i = 0; i < chars.length; i++) {
+    const y = startY + i * step;
+    ctx.font = `900 ${fontSize}px "Noto Sans SC","Microsoft YaHei",sans-serif`;
+    ctx.shadowColor = color;
+    ctx.shadowBlur = 38;
+    ctx.fillStyle = color;
+    ctx.fillText(chars[i], 128, y);
+    ctx.shadowBlur = 12;
+    ctx.fillStyle = 'rgba(255,255,255,.78)';
+    ctx.font = `900 ${fontSize * .72}px "Noto Sans SC","Microsoft YaHei",sans-serif`;
+    ctx.fillText(chars[i], 128, y);
+  }
+  ctx.shadowColor = color;
+  ctx.shadowBlur = 16;
+  ctx.fillStyle = color;
+  ctx.font = '700 24px Arial, sans-serif';
+  ctx.fillText('N E O N', 128, 452);
+  ctx.fillStyle = 'rgba(235,252,255,.75)';
+  ctx.font = '500 15px Arial, sans-serif';
+  ctx.letterSpacing = '5px';
+  ctx.fillText('DISTRICT', 128, 478);
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.anisotropy = 8;
+  signTextureCache.set(key, texture);
+  return texture;
+}
+function addNeonSign(group, x, y, z, rotationY, text, color, width = 1.35, height = 2.7) {
+  const holder = new THREE.Group();
+  holder.position.set(x, y, z);
+  holder.rotation.y = rotationY;
+  const backing = new THREE.Mesh(
+    new THREE.BoxGeometry(width + .16, height + .16, .1),
+    detailedSurface('#0b1117', 'metal', 901, .42, .74)
+  );
+  backing.position.z = -.07;
+  backing.castShadow = true;
+  holder.add(backing);
+  const face = new THREE.Mesh(
+    new THREE.PlaneGeometry(width, height),
+    new THREE.MeshBasicMaterial({ map: neonSignTexture(text, color), transparent: true, toneMapped: false, side: THREE.DoubleSide })
+  );
+  face.position.z = .005;
+  holder.add(face);
+  group.add(holder);
+  return holder;
+}
 function makeBuilding(group,x,z,w,d,h,color,seed){
   const wall=detailedSurface(color,seed%3===0?'brick':'concrete',seed,.86,.08),dark=detailedSurface('#101a25','metal',seed+31,.42,.72),trim=detailedSurface('#34485a','metal',seed+32,.34,.8);
   const neonColors=['#12dfff','#ff3f9b','#a66bff','#ffb84d'],neon=neonColors[seed%neonColors.length];
@@ -172,12 +240,17 @@ export async function createWorld(onProgress = () => {}) {
   const camera = new THREE.PerspectiveCamera(72, innerWidth / innerHeight, .1, 240);
   camera.position.set(0, 5, 9);
   const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
-  renderer.setPixelRatio(Math.min(devicePixelRatio, matchMedia('(pointer: coarse)').matches ? 1.35 : 1.5));
+  const glContext = renderer.getContext();
+  const debugInfo = glContext.getExtension('WEBGL_debug_renderer_info');
+  const gpuName = debugInfo ? String(glContext.getParameter(debugInfo.UNMASKED_RENDERER_WEBGL)) : '';
+  const softwareRenderer = /swiftshader|llvmpipe|software/i.test(gpuName);
+  renderer.userData.softwareRenderer = softwareRenderer;
+  renderer.setPixelRatio(softwareRenderer ? Math.min(devicePixelRatio, .8) : Math.min(devicePixelRatio, matchMedia('(pointer: coarse)').matches ? 1.35 : 1.5));
   renderer.outputColorSpace=THREE.SRGBColorSpace;
   renderer.toneMapping=THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure=1.05;
   renderer.setSize(innerWidth, innerHeight);
-  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.enabled = !softwareRenderer;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   // A tiny neon "studio" is prefiltered into an environment map. It gives the
   // wet road, the scanned character and the katana believable specular
@@ -229,10 +302,9 @@ export async function createWorld(onProgress = () => {}) {
   for (let x = -48; x <= 48; x += 5) box(2.1, .025, .12, lane, x, .09, 0, city);
   // Puddles are simple meshes with clear-coat reflections: cheap, but they
   // read as genuine wet asphalt under the neon instead of a flat dark plane.
-  const puddleMaterial = new THREE.MeshPhysicalMaterial({
-    color: '#050b12', roughness: .045, metalness: .72,
-    clearcoat: 1, clearcoatRoughness: .03, envMapIntensity: 2.6,
-    transparent: true, opacity: .86, depthWrite: false
+  const puddleMaterial = new THREE.MeshStandardMaterial({
+    color: '#050b12', roughness: .045, metalness: .78,
+    envMapIntensity: 2.6, transparent: true, opacity: .86, depthWrite: false
   });
   const puddles = [[-3.4,-6.2,1.7,1.05,.4],[4.2,-3.1,1.25,.8,-.7],[-5.6,2.8,2.1,1.2,.2],[2.9,5.4,1.45,.9,1.1],[-1.8,8.2,1.8,.7,-.3],[7.9,-7.4,1.5,1.1,.9],[-8,7,1.3,.85,-.9],[.8,1.6,1.1,.6,.3]];
   for (const [px, pz, sx, sz, rot] of puddles) {
@@ -254,6 +326,7 @@ export async function createWorld(onProgress = () => {}) {
   const totalBuildings = 36;
   let builtBuildings = 0;
   const buildingColliders = [];
+  const buildings = [];
   onProgress(12, '正在生成街区建筑与楼层立面…');
   await yieldToUI();
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
@@ -261,12 +334,32 @@ export async function createWorld(onProgress = () => {}) {
       const x = sx * (17 + i * 9.5), z = sz * (17 + j * 9.5);
       const w = 7.2 + (i % 2) * 1.4, d = 7.2 + (j % 2) * 1.2, h = 8 + (i * 3 + j * 2 + (seed % 3) * 2);
       makeBuilding(city, x, z, w, d, h, colors[seed % colors.length], seed++);
+      buildings.push({ x, z, w, d, h });
       // Solid footprint for the complete building: floors and facade details share one wall collider.
       buildingColliders.push({ type: 'box', minX: x - w / 2, maxX: x + w / 2, minZ: z - d / 2, maxZ: z + d / 2 });
       builtBuildings++;
       onProgress(12 + builtBuildings / totalBuildings * 62, `正在构建建筑模型 ${builtBuildings}/${totalBuildings}…`);
       await yieldToUI();
     }
+  }
+  // Street-facing vertical signage gives the city a readable night silhouette
+  // and a strong neon reflection source for the wet asphalt.
+  const signTexts = [['拉面','#ff4f9e'],['義体','#37e8ff'],['電脳','#b06bff'],['酒場','#ffb343'],['改造','#39f5c0'],['夜城','#ff5470'],['霓虹','#5ec8ff'],['自販機','#ffd45c']];
+  const signBuildings = buildings.slice().sort((a, b) => Math.hypot(a.x, a.z) - Math.hypot(b.x, b.z)).slice(0, 12);
+  for (let i = 0; i < signBuildings.length; i++) {
+    const b = signBuildings[i], [text, color] = signTexts[i % signTexts.length];
+    const faceX = Math.abs(b.x) > Math.abs(b.z);
+    let signX, signZ, rotationY;
+    if (faceX) {
+      signX = b.x > 0 ? b.x - b.w / 2 - .1 : b.x + b.w / 2 + .1;
+      signZ = b.z + (i % 2 ? -.22 : .22) * b.d;
+      rotationY = b.x > 0 ? -Math.PI / 2 : Math.PI / 2;
+    } else {
+      signX = b.x + (i % 2 ? -.22 : .22) * b.w;
+      signZ = b.z > 0 ? b.z - b.d / 2 - .1 : b.z + b.d / 2 + .1;
+      rotationY = b.z > 0 ? Math.PI : 0;
+    }
+    addNeonSign(city, signX, Math.min(b.h * .56, 3.1 + (i % 3) * 1.35), signZ, rotationY, text, color, 1.3, 2.6);
   }
   const trunk = detailedSurface('#59483a','bark',21,.96), leaves = detailedSurface('#435d4c','foliage',22,.94), bench = detailedSurface('#564b3e','wood',23,.88), bin = detailedSurface('#34484a','metal',24,.48,.58);
   for (const [x, z] of [[-13, -13], [13, -13], [-13, 13], [13, 13], [-29, 0], [29, 0], [0, 29], [0, -29]]) {
@@ -324,17 +417,19 @@ export async function createWorld(onProgress = () => {}) {
   await yieldToUI();
   const composer=new EffectComposer(renderer);
   composer.addPass(new RenderPass(scene,camera));
-  composer.addPass(new UnrealBloomPass(new THREE.Vector2(innerWidth,innerHeight),.46,.6,.86));
+  const bloomPass=new UnrealBloomPass(new THREE.Vector2(innerWidth,innerHeight),.46,.6,.86);
+  bloomPass.enabled=!softwareRenderer;
+  composer.addPass(bloomPass);
   composer.addPass(new OutputPass());
   onProgress(94, '正在合并街区模型并优化绘制批次…');
   await yieldToUI();
   flushBoxBatches(city);
-  const environment = new EnvironmentSystem(scene,camera,hemisphere,sun);
+  const environment = new EnvironmentSystem(scene,camera,hemisphere,sun,softwareRenderer);
   return {
     scene, camera, renderer, composer, city, buildingColliders, environment, pbrTextureKinds:Object.keys(pbrTextureSets),
     resize() {
       camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
-      renderer.setSize(innerWidth,innerHeight);const quality=localStorage.getItem('ns_quality')||'high';renderer.setPixelRatio(quality==='performance'?.85:quality==='balanced'?Math.min(devicePixelRatio,1.25):Math.min(devicePixelRatio,matchMedia('(pointer: coarse)').matches?1.35:1.5));renderer.shadowMap.enabled=quality!=='performance';composer.setSize(innerWidth,innerHeight);
+      renderer.setSize(innerWidth,innerHeight);const quality=localStorage.getItem('ns_quality')||'high';const software=!!renderer.userData.softwareRenderer;renderer.setPixelRatio(software?Math.min(devicePixelRatio,.8):quality==='performance'?.85:quality==='balanced'?Math.min(devicePixelRatio,1.25):Math.min(devicePixelRatio,matchMedia('(pointer: coarse)').matches?1.35:1.5));renderer.shadowMap.enabled=!software&&quality!=='performance';composer.setSize(innerWidth,innerHeight);
     }
   };
 }

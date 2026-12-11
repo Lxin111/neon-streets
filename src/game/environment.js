@@ -5,13 +5,16 @@ const clamp01 = v => THREE.MathUtils.clamp(v,0,1);
 const smooth = (a,b,x) => { const t=clamp01((x-a)/(b-a)); return t*t*(3-2*t); };
 
 export class EnvironmentSystem {
-  constructor(scene,camera,hemi,sun) {
+  constructor(scene,camera,hemi,sun,softwareRenderer=false) {
     this.scene=scene;this.camera=camera;this.hemi=hemi;this.sun=sun;
     const savedTime=Number(localStorage.getItem('ns_world_time') ?? 21.4);
     this.time=Number.isFinite(savedTime)?THREE.MathUtils.clamp(savedTime,0,23.75):21.4;
     this.weather=localStorage.getItem('ns_world_weather') || 'rain';
     if(!WEATHER.includes(this.weather))this.weather='rain';
-    this.rainCount=1500;this.snowCount=260;
+    // Software rasterizers (CI smoke tests, machines without a GPU) cannot
+    // afford thousands of transparency-sorted rain segments; keep the mood
+    // but cut the fill cost so the first frame stays interactive.
+    this.rainCount=softwareRenderer?520:1500;this.snowCount=softwareRenderer?120:260;
     this.rainPositions=new Float32Array(this.rainCount*6);
     this.snowPositions=new Float32Array(this.snowCount*3);
     for(let i=0;i<this.rainCount;i++)this.resetRain(i,true);

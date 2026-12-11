@@ -28,13 +28,13 @@ try {
   if (requiredPbrKinds.some(kind => !pbrKinds.includes(kind))) throw new Error('Missing scanned PBR material sets: ' + requiredPbrKinds.filter(kind => !pbrKinds.includes(kind)).join(', '));
   console.log('PASS: scanned CC0 PBR maps loaded for asphalt, concrete, brick, wood, bark and metal');
   console.log('PASS: desktop game startup and canvas render');
-  await page.screenshot({ path: 'artifacts/desktop-start.png' });
+  await page.screenshot({ path: 'artifacts/desktop-start.png', timeout: 120000 });
   await page.evaluate(() => window.__NEON_STREETS_TEST__.game.attack());
   await page.waitForTimeout(90);
-  await page.screenshot({ path: 'artifacts/desktop-attack.png' });
+  await page.screenshot({ path: 'artifacts/desktop-attack.png', timeout: 120000 });
   await page.evaluate(() => { const { game } = window.__NEON_STREETS_TEST__; game.spawnBladeWave(10, game.swordColor); });
   await page.waitForTimeout(70);
-  await page.screenshot({ path: 'artifacts/desktop-blade-wave.png' });
+  await page.screenshot({ path: 'artifacts/desktop-blade-wave.png', timeout: 120000 });
   await page.locator('#saveBtn').click();
   await page.locator('#saveOverlay:not(.hidden)').waitFor({ state: 'visible' });
   await page.locator('#historyDistrictInput').fill('999');
@@ -219,7 +219,7 @@ try {
     for(let y=rect.y0;y<rect.y1;y+=2)for(let x=rect.x0;x<rect.x1;x+=2){const i=(y*w+x)*4;if(Math.abs(after[i]-before[i])+Math.abs(after[i+1]-before[i+1])+Math.abs(after[i+2]-before[i+2])>24)changed++;}
     return { scale, finite: Number.isFinite(scale), maxScale: .85, facingDot, meshCount, validGeometry, changedPixels: changed, canvas: [w,h], actualSpawn: actualSpawn.toArray(), actualSpawnDistance, actualSpawnForwardDot };
   });
-  await page.screenshot({ path: 'artifacts/hulk-render.png', fullPage: false });
+  await page.screenshot({ path: 'artifacts/hulk-render.png', fullPage: false, timeout: 120000 });
   if (!hulkScale.finite || hulkScale.scale > hulkScale.maxScale || hulkScale.facingDot < .98 || hulkScale.meshCount < 30 || !hulkScale.validGeometry || hulkScale.changedPixels < 80 || hulkScale.actualSpawnDistance < 6 || hulkScale.actualSpawnDistance > 15 || hulkScale.actualSpawnForwardDot < .65) throw new Error('Hulk spawn/render validation failed: ' + JSON.stringify(hulkScale));
   console.log('PASS: Hulk actual spawn is visible and within 6–15m ahead; meshes alter real WebGL frame pixels (' + hulkScale.changedPixels + ' changed samples)');
   await page.evaluate(() => { const {game}=window.__NEON_STREETS_TEST__;const boss=game.enemies[game.enemies.length-1];if(boss?.bossType===0){game.scene.remove(boss.model.root);game.enemies.pop();game.bossActive=false;} });
