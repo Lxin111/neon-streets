@@ -476,14 +476,17 @@ function makeParkedCar(group,x,z,rotY,color,seed=1){
   return car;
 }
 function makeStreetLamp(group,x,z){
-  const metal=detailedSurface('#182a35','metal',801,.32,.85),glow=new THREE.MeshStandardMaterial({color:'#b9f7ff',emissive:'#27dfff',emissiveIntensity:3.2});
-  const pole=new THREE.Mesh(new THREE.CylinderGeometry(.055,.085,4.6,10),metal);
+  const metal=detailedSurface('#263b46','metal',801,.38,.7),glow=new THREE.MeshStandardMaterial({color:'#b9f7ff',emissive:'#27dfff',emissiveIntensity:3.2});
+  const pole=new THREE.Mesh(new THREE.CylinderGeometry(.075,.105,4.6,10),metal);
   pole.position.set(x,2.3,z);pole.castShadow=true;group.add(pole);
   box(.95,.09,.1,metal,x+.38,4.42,z,group);box(.42,.14,.3,glow,x+.76,4.3,z,group);
+  // A lit service strip makes the pole legible at night, so the halo no
+  // longer looks like an orphaned white dot floating in the sky.
+  box(.022,1.35,.022,glowMat('#12262c',.4,.4,'#37e6ff',.9),x-Math.sign(x)*.082,3.35,z,group);
   // Keep the atmospheric halo tight around the luminaire; a large billboard
   // turned each distant lamp into a floating white orb against the sky.
-  const halo=new THREE.Sprite(new THREE.SpriteMaterial({map:getLampGlowTexture(),color:'#6fe4ff',transparent:true,opacity:.2,blending:THREE.AdditiveBlending,depthWrite:false}));
-  halo.position.set(x+.76,4.3,z);halo.scale.set(.8,.8,1);group.add(halo);
+  const halo=new THREE.Sprite(new THREE.SpriteMaterial({map:getLampGlowTexture(),color:'#6fe4ff',transparent:true,opacity:.15,blending:THREE.AdditiveBlending,depthWrite:false}));
+  halo.position.set(x+.76,4.3,z);halo.scale.set(.62,.62,1);group.add(halo);
   const light=new THREE.PointLight('#42dfff',15,12,2);light.position.set(x+.76,4.05,z);group.add(light);
 }
 // A lit bus shelter turns the east sidewalk into a believable waiting place
@@ -653,9 +656,9 @@ function makeHoverCar(color,accent,seed=1){
     const card=new THREE.Mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshBasicMaterial({map:getLampGlowTexture(),color,transparent:true,opacity,blending:THREE.AdditiveBlending,depthWrite:false,toneMapped:false,side:THREE.DoubleSide}));
     card.position.set(0,.04,z);group.add(card);return card;
   };
-  glowCard(1.05,.44,'#c8fbff',.26,-1.3);
+  glowCard(1.05,.44,'#c8fbff',.18,-1.3);
   const rearBar=new THREE.Mesh(new THREE.BoxGeometry(.62,.045,.05),tailMat);rearBar.position.set(0,.02,1.04);group.add(rearBar);
-  glowCard(.88,.38,'#ff3355',.3,1.1);
+  glowCard(.88,.38,'#ff3355',.22,1.1);
   // Lit canopy rim ties the glass house into the body silhouette at distance.
   box(.5,.02,.56,stripMat,0,.39,.12,group);
   // Hover pads glow underneath, which is the main visual cue that these are
