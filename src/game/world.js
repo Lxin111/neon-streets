@@ -976,15 +976,45 @@ export async function createWorld(onProgress = () => {}) {
   addRooftopDetails(city,buildings);
   const trunk = detailedSurface('#59483a','bark',21,.96), leaves = detailedSurface('#435d4c','foliage',22,.94), bench = detailedSurface('#564b3e','wood',23,.88), bin = detailedSurface('#3c5257','metal',24,.44,.5);
   for (const [x, z] of [[-13, -13], [13, -13], [-13, 13], [13, 13], [-29, 0], [29, 0], [0, 29], [0, -29]]) {
-    const t = new THREE.Mesh(new THREE.CylinderGeometry(.18, .24, 2, 12), trunk);
-    t.position.set(x, 1, z); t.castShadow = true; t.receiveShadow=true; city.add(t);
-    for(const side of [-1,1]){
-      const branch=new THREE.Mesh(new THREE.CylinderGeometry(.075,.12,1.05,8),trunk);branch.position.set(x+side*.32,1.72,z);branch.rotation.z=-side*.58;branch.castShadow=true;city.add(branch);
+    const t = new THREE.Mesh(new THREE.CylinderGeometry(.13,.29,2.35,16,5), trunk);
+    t.position.set(x, 1.16, z); t.castShadow = true; t.receiveShadow=true; city.add(t);
+    // Buttress roots and asymmetric branches break the single-cylinder silhouette.
+    for(let rootSide=0;rootSide<5;rootSide++){
+      const a=rootSide/5*Math.PI*2,rootCurve=new THREE.CatmullRomCurve3([
+       new THREE.Vector3(x+Math.cos(a)*.08,.28,z+Math.sin(a)*.08),
+       new THREE.Vector3(x+Math.cos(a)*.24,.16,z+Math.sin(a)*.24),
+       new THREE.Vector3(x+Math.cos(a)*.43,.08,z+Math.sin(a)*.43)
+      ]);
+      const rootMesh=new THREE.Mesh(new THREE.TubeGeometry(rootCurve,8,.055,6,false),trunk);
+      rootMesh.castShadow=true;city.add(rootMesh);
     }
-    const crown = new THREE.Mesh(new THREE.IcosahedronGeometry(1.35, 2), leaves);
-    crown.position.set(x, 2.55, z); crown.scale.set(1.08,1.12,1.02);crown.castShadow = true; crown.receiveShadow=true;city.add(crown);
-    for(const [ox,oy,oz,scale] of [[-.72,.1,.12,.68],[.72,.05,-.08,.72],[.05,.58,.48,.64],[.12,-.2,-.62,.62]]){
-      const cluster=new THREE.Mesh(new THREE.IcosahedronGeometry(1,2),leaves);cluster.position.set(x+ox,2.55+oy,z+oz);cluster.scale.set(scale,scale*.92,scale);cluster.castShadow=true;cluster.receiveShadow=true;city.add(cluster);
+    for(const [side,lean,height] of [[-1,-.62,1.05],[1,.58,1.18],[-1,.34,.82],[1,-.28,.9]]){
+      const branch=new THREE.Mesh(new THREE.CylinderGeometry(.035,.105,height,10,3),trunk);
+      branch.position.set(x+lean*.5,1.72+(height-1)*.25,z+side*.18);
+      branch.rotation.z=-lean*.72;branch.rotation.x=side*.2;branch.castShadow=true;city.add(branch);
+      const twig=new THREE.Mesh(new THREE.CylinderGeometry(.018,.045,.48,7),trunk);
+      twig.position.set(x+lean*.92,2.12+(height-1)*.25,z+side*.32);
+      twig.rotation.z=-lean*.95;twig.rotation.x=side*.3;city.add(twig);
+    }
+    // Three overlapping, non-uniform canopy tiers read as foliage masses rather
+    // than a row of identical low-poly balls.
+    for(const [ox,oy,oz,sx,sy,sz,rot] of [
+      [0,2.72,0,1.02,1.02,.94,.12],[-.62,2.48,.18,.72,.78,.76,-.3],
+      [.58,2.52,-.12,.78,.82,.72,.42],[-.12,3.18,.12,.78,.76,.78,.18],
+      [.12,2.91,.62,.62,.68,.58,-.22],[.18,2.75,-.62,.65,.72,.62,.31]
+    ]){
+      const crown=new THREE.Mesh(new THREE.IcosahedronGeometry(1.12,2),leaves);
+      crown.position.set(x+ox,oy,z+oz);crown.scale.set(sx,sy,sz);crown.rotation.y=rot;
+      crown.castShadow=true;crown.receiveShadow=true;city.add(crown);
+    }
+    // Fine bark ridges catch grazing street light without adding heavy texture calls.
+    for(let ridge=0;ridge<7;ridge++){
+      const a=ridge/7*Math.PI*2,curve=new THREE.CatmullRomCurve3([
+       new THREE.Vector3(x+Math.cos(a)*.145,.22,z+Math.sin(a)*.145),
+       new THREE.Vector3(x+Math.cos(a+.08)*.13,1.02,z+Math.sin(a+.08)*.13),
+       new THREE.Vector3(x+Math.cos(a+.16)*.085,2.05,z+Math.sin(a+.16)*.085)
+      ]);
+      city.add(new THREE.Mesh(new THREE.TubeGeometry(curve,10,.009,4,false),manholeEdge));
     }
     // Treat the whole visible tree (trunk + low canopy) as a solid obstacle.
     buildingColliders.push({ type: 'circle', x, z, r: 1.12 });
