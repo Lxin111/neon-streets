@@ -789,7 +789,21 @@ export async function createWorld(onProgress = () => {}) {
   const gpuName = debugInfo ? String(glContext.getParameter(debugInfo.UNMASKED_RENDERER_WEBGL)) : '';
   const softwareRenderer = /swiftshader|llvmpipe|software/i.test(gpuName);
   renderer.softwareRenderer = softwareRenderer;
-  renderer.setPixelRatio(softwareRenderer ? Math.min(devicePixelRatio, .8) : Math.min(devicePixelRatio, matchMedia('(pointer: coarse)').matches ? 1.35 : 1.5));
+  // Render into a fixed pixel budget instead of blindly multiplying by the
+  // display pixel ratio. A 1440p/4K laptop panel with DPR 1.5 used to ask a
+  // mid-range GPU for a 4K+ HDR frame plus bloom and shadows, which is the main
+  // reason the game stuttered on cards that run Cyberpunk smoothly at 1080p.
+  const qualityPixelBudget = quality => quality === 'performance' ? 1.3e6 : quality === 'balanced' ? 2.1e6 : 3e6;
+  const qualityPixelCap = quality => quality === 'performance' ? 1 : quality === 'balanced' ? 1.08 : 1.25;
+  let qualityName = 'high';
+  let performanceScale = 1;
+  const resolvePixelRatio = quality => {
+    if (softwareRenderer) return Math.min(devicePixelRatio, .8);
+    const budget = qualityPixelBudget(quality) * performanceScale * performanceScale;
+    const budgetRatio = Math.sqrt(budget / Math.max(1, innerWidth * innerHeight));
+    return Math.max(.55, Math.min(devicePixelRatio, budgetRatio, qualityPixelCap(quality)));
+  };
+  renderer.setPixelRatio(resolvePixelRatio(qualityName));
   renderer.outputColorSpace=THREE.SRGBColorSpace;
   renderer.toneMapping=THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure=1.18;
@@ -832,11 +846,13 @@ export async function createWorld(onProgress = () => {}) {
   scene.add(fill);
   const sun = new THREE.DirectionalLight('#8dbdff',1.65);
   sun.position.set(-24, 38, 18); sun.castShadow = true;
-  sun.shadow.mapSize.set(3072,3072);
+  // 2048 over an 84 m play volume keeps crisp contact shadows for the fighter
+  // while halving the shadow fill cost compared with the old 3072² map.
+  sun.shadow.mapSize.set(2048,2048);
   sun.shadow.camera.near=1;sun.shadow.camera.far=150;
   sun.shadow.normalBias=.035;
-  sun.shadow.camera.left = -48; sun.shadow.camera.right = 48;
-  sun.shadow.camera.top = 48; sun.shadow.camera.bottom = -48;
+  sun.shadow.camera.left = -42; sun.shadow.camera.right = 42;
+  sun.shadow.camera.top = 42; sun.shadow.camera.bottom = -42;
   sun.shadow.bias = -.00025; scene.add(sun);
   const city = new THREE.Group(); scene.add(city);
   const cyanLight=new THREE.PointLight('#12cfff',38,42,2);cyanLight.position.set(-7,5,-9);city.add(cyanLight);
@@ -1066,8 +1082,73 @@ export async function createWorld(onProgress = () => {}) {
     if(object.isSprite&&object.userData.nightGlow)nightHalos.push({sprite:object,base:object.userData.nightGlow});
   });
   const environment = new EnvironmentSystem(scene,camera,hemisphere,sun,softwareRenderer,{nightLights,nightHalos,puddles:puddleMeshes,asphalt});
+  const applyQuality = quality => {
+    qualityName = quality === 'balanced' || quality === 'performance' ? quality : 'high';
+    const ratio = resolvePixelRatio(qualityName);
+    renderer.setPixelRatio(ratio);
+    renderer.setSize(innerWidth, innerHeight);
+    if (composer) {
+      // EffectComposer caches its own pixel ratio. Without this the renderer
+      // could drop to 0.85× while the HDR/bloom chain kept rendering at 1.5×,
+      // which is why the old performance preset did not actually recover fps.
+      composer.setPixelRatio(ratio);
+      composer.setSize(innerWidth, innerHeight);
+    }
+    const shadows = !softwareRenderer && qualityName !== 'performance';
+    renderer.shadowMap.enabled = shadows;
+    environment.allowShadows = shadows;
+    environment.sun.shadow.autoUpdate = shadows && environment.daylight > .18;
+    environment.sun.shadow.mapSize.set(qualityName === 'high' ? 2048 : 1024, qualityName === 'high' ? 2048 : 1024);
+    if (environment.sun.shadow.map) { environment.sun.shadow.map.dispose(); environment.sun.shadow.map = null; }
+    environment.sun.shadow.needsUpdate = true;
+    bloomPass.enabled = !softwareRenderer && qualityName !== 'performance';
+    renderer.shadowMap.needsUpdate = true;
+    return { quality: qualityName, pixelRatio: ratio, shadows, bloom: bloomPass.enabled };
+  };
+  const setPerformanceScale = scale => {
+    const next = THREE.MathUtils.clamp(Number(scale) || 1, .6, 1);
+    if (Math.abs(next - performanceScale) < .005) return resolvePixelRatio(qualityName);
+    performanceScale = next;
+    applyQuality(qualityName);
+    return renderer.getPixelRatio();
+  };
+  const getRenderStats = () => {
+    const lights = { point: 0, directional: 0, spot: 0, hemisphere: 0, ambient: 0 };
+    let meshes = 0, instancedMeshes = 0, skinnedMeshes = 0, objects = 0;
+    scene.traverse(object => {
+      objects++;
+      if (object.isLight) {
+        if (object.isPointLight) lights.point++;
+        else if (object.isDirectionalLight) lights.directional++;
+        else if (object.isSpotLight) lights.spot++;
+        else if (object.isHemisphereLight) lights.hemisphere++;
+        else if (object.isAmbientLight) lights.ambient++;
+      }
+      if (object.isMesh) { meshes++; if (object.isInstancedMesh) instancedMeshes++; if (object.isSkinnedMesh) skinnedMeshes++; }
+    });
+    return {
+      quality: qualityName,
+      pixelRatio: renderer.getPixelRatio(),
+      performanceScale,
+      buffer: { width: renderer.domElement.width, height: renderer.domElement.height },
+      calls: renderer.info.render.calls,
+      triangles: renderer.info.render.triangles,
+      lines: renderer.info.render.lines,
+      geometries: renderer.info.memory.geometries,
+      textures: renderer.info.memory.textures,
+      programs: renderer.info.programs?.length ?? 0,
+      bloom: bloomPass.enabled,
+      shadows: renderer.shadowMap.enabled,
+      shadowAutoUpdate: environment.sun.shadow.autoUpdate,
+      daylight: environment.daylight,
+      shadowsQuality: environment.sun.shadow.mapSize.x,
+      lights, objects, meshes, instancedMeshes, skinnedMeshes
+    };
+  };
+  applyQuality(localStorage.getItem('ns_quality') || 'high');
   return {
     scene, camera, renderer, composer, city, buildingColliders, environment, pbrTextureKinds:Object.keys(pbrTextureSets),
+    applyQuality, setPerformanceScale, getRenderStats,
     update(dt) {
       const t=performance.now()*.001,span=150;
       for(const item of traffic){
@@ -1081,7 +1162,8 @@ export async function createWorld(onProgress = () => {}) {
     },
     resize() {
       camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
-      renderer.setSize(innerWidth,innerHeight);const quality=localStorage.getItem('ns_quality')||'high';const software=!!renderer.softwareRenderer;renderer.setPixelRatio(software?Math.min(devicePixelRatio,.8):quality==='performance'?.85:quality==='balanced'?Math.min(devicePixelRatio,1.25):Math.min(devicePixelRatio,matchMedia('(pointer: coarse)').matches?1.35:1.5));renderer.shadowMap.enabled=!software&&quality!=='performance';composer.setSize(innerWidth,innerHeight);
-    }
+      applyQuality(qualityName);
+    },
+    applyQuality, setPerformanceScale, getRenderStats
   };
 }

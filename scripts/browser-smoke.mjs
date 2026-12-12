@@ -1,6 +1,6 @@
 import { chromium } from 'playwright';
 import { spawn } from 'node:child_process';
-import { mkdir } from 'node:fs/promises';
+import { mkdir, writeFile } from 'node:fs/promises';
 const baseURL = 'http://127.0.0.1:4173/';
 const server = spawn('npm', ['run', 'preview', '--', '--host', '127.0.0.1', '--port', '4173', '--strictPort'], { stdio: 'inherit' });
 let browser;
@@ -28,6 +28,18 @@ try {
   if (requiredPbrKinds.some(kind => !pbrKinds.includes(kind))) throw new Error('Missing scanned PBR material sets: ' + requiredPbrKinds.filter(kind => !pbrKinds.includes(kind)).join(', '));
   console.log('PASS: scanned CC0 PBR maps loaded for asphalt, concrete, brick, wood, bark and metal');
   console.log('PASS: desktop game startup and canvas render');
+  const scanReady = await page.evaluate(() => {
+    const { game } = window.__NEON_STREETS_TEST__;
+    return {
+      asset: !!game.realisticAsset,
+      kind: game.realisticAssetKind || null,
+      scanned: game.enemies.filter(e => !e.dead && e.model?.visualRoot).length,
+      enemies: game.enemies.filter(e => !e.dead).length,
+      fallback: game.enemies.filter(e => !e.dead && !e.model?.visualRoot).length
+    };
+  });
+  console.log('SCAN: ' + JSON.stringify(scanReady));
+  if (!scanReady.asset || scanReady.scanned < 1) throw new Error('Photogrammetry character scan was not attached before HUD reveal: ' + JSON.stringify(scanReady));
   await page.screenshot({ path: 'artifacts/desktop-start.png', timeout: 120000 });
   await page.evaluate(() => window.__NEON_STREETS_TEST__.game.attack());
   await page.waitForTimeout(90);
@@ -95,7 +107,7 @@ try {
     const visibleMeshes = [];
     const scanMeshes = new Set();
     enemy.model.visualRoot?.traverse(o => { if (o.isMesh) scanMeshes.add(o); });
-    enemy.model.root.traverse(o => { if (o.isMesh && o.visible && !scanMeshes.has(o)) visibleMeshes.push(o.name || o.type); });
+    enemy.model.root.traverse(o => { if (o.isMesh && o.visible && !scanMeshes.has(o) && !o.userData.scannedGear && !o.userData.contactShadow) visibleMeshes.push(o.name || o.type); });
     // The squad keeps advancing during the earlier screenshots. Hide everyone
     // else for the close-up so a stray enemy cannot stand inside the camera.
     const hidden = game.enemies.filter(other => other !== enemy && !other.dead);
@@ -105,7 +117,15 @@ try {
   await page.waitForTimeout(250);
   const reviewMeshes = await page.evaluate(() => window.__REVIEW_ENEMY_RESTORE__?.visibleMeshes || []);
   console.log('REVIEW: visible fallback meshes on scanned enemy = ' + reviewMeshes.length + ' ' + reviewMeshes.slice(0, 6).join(','));
+  if (reviewMeshes.length) throw new Error('Procedural fallback body is still visible on a scanned enemy: ' + reviewMeshes.slice(0, 12).join(','));
   await page.screenshot({ path: 'artifacts/desktop-enemy-idle.png', timeout: 120000 });
+  const perf = await page.evaluate(() => {
+    const { game, world } = window.__NEON_STREETS_TEST__;
+    return { frame: game.getFrameStats(), render: world.getRenderStats(), scan: { asset: !!game.realisticAsset, kind: game.realisticAssetKind || null } };
+  });
+  console.log('PERF: ' + JSON.stringify(perf));
+  await writeFile('artifacts/performance.json', JSON.stringify(perf, null, 2));
+  if (perf.render.calls <= 0) throw new Error('Renderer reported no draw calls: ' + JSON.stringify(perf));
   await page.evaluate(() => {
     const restore = window.__REVIEW_ENEMY_RESTORE__;
     if (restore) {

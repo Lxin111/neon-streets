@@ -34,10 +34,22 @@ try {
  startupStage='载入普通敌人扫描模型';
  const modelLoadTask=game.loadRealisticEnemyModel(ratio=>setLoadingProgress(97+ratio*1.8,'正在载入真人扫描角色… '+Math.round(ratio*100)+'%')).then(loaded=>{if(!loaded)console.info('真人扫描模型暂不可用，继续使用普通敌人程序模型。');return loaded;}).catch(error=>{console.warn('真人扫描模型后台加载失败，游戏继续运行。',error);return false;});
  // Hold the loading screen until the scans are attached, but never let a bad
- // network block startup forever; the background task keeps running after 8 s.
- await Promise.race([modelLoadTask,new Promise(resolve=>setTimeout(()=>resolve(false),8000))]);
+ // network block startup forever; the background task keeps running after 12 s.
+ await Promise.race([modelLoadTask,new Promise(resolve=>setTimeout(()=>resolve(false),12000))]);
  await nextFrame();
- setLoadingProgress(99,'正在启动战斗系统与操作控制…');
+ setLoadingProgress(99,'正在预编译战斗着色器…');
+ startupStage='预编译战斗着色器';
+ if(!game.renderer.softwareRenderer){
+  try{
+   // Compiling every gang/wardrobe/katana variant while the loading screen is
+   // still up removes the first-combat shader hitches that used to look like
+   // stutter every time a new enemy type walked on screen.
+   if(game.renderer.compileAsync)await game.renderer.compileAsync(game.scene,game.camera);
+   game.world.composer?.render();
+  }catch(error){console.warn('着色器预编译失败，将在首帧编译。',error);}
+ }
+ await nextFrame();
+ setLoadingProgress(99.3,'正在启动战斗系统与操作控制…');
  startupStage='启动游戏主循环';game.start();
  setLoadingProgress(100,'加载完成，进入街区！');
  await new Promise(resolve=>setTimeout(resolve,260));
@@ -136,7 +148,7 @@ document.querySelector('#campaignHistory').addEventListener('click',e=>{const bu
 const restoreDistrictButton=document.querySelector('#restoreDistrictBtn');restoreDistrictButton.addEventListener('click',restoreSelectedDistrict);function restoreSelectedDistrict(){const status=document.querySelector('#restoreDistrictStatus'),show=message=>{if(status)status.textContent=message;game.onToast?.(message);};try{const input=document.querySelector('#historyDistrictInput'),district=Number(input?.value),max=Math.max(1,Math.floor(Number(game.maxDistrictReached)||1));if(!Number.isInteger(district)||district<1||district>max){show('无法回档：只能选择第 1 至第 '+max+' 街区。');return;}const entry=game.ensureDistrictHistorySave(district);if(!entry){show('无法创建第 '+district+' 街区回档点，请检查存储空间后重试。');return;}if(!confirm('确定回到第 '+district+' 街区？将保留当前等级、金币和装备，只切换关卡；历史存档仍会保留。')){show('已取消回档。');return;}if(game.restoreHistorySave(entry.id)){show('正在恢复第 '+district+' 街区…');location.reload();}else show('回档失败：存档数据无法读取。');}catch(error){console.error('指定关卡回档失败',error);show('回档操作发生错误，请重新打开存档菜单。');}}
 
 const qualitySetting=document.querySelector('#qualitySetting'),fovSetting=document.querySelector('#fovSetting'),fovLabel=document.querySelector('#fovLabel'),sensitivitySetting=document.querySelector('#sensitivitySetting'),sensitivityLabel=document.querySelector('#sensitivityLabel'),volumeSetting=document.querySelector('#volumeSetting'),volumeLabel=document.querySelector('#volumeLabel');
-function applyGameSettings(){const quality=qualitySetting.value,fov=Number(fovSetting.value),sensitivity=Number(sensitivitySetting.value),software=!!game.renderer.softwareRenderer;localStorage.setItem('ns_quality',quality);localStorage.setItem('ns_fov',String(fov));localStorage.setItem('ns_sensitivity',String(sensitivity));game.camera.fov=fov;game.camera.updateProjectionMatrix();game.feel?.setBaseFov(fov);game.mouseSensitivity=sensitivity;game.renderer.setPixelRatio(software?Math.min(devicePixelRatio,.8):quality==='performance'?.85:quality==='balanced'?Math.min(devicePixelRatio,1.25):Math.min(devicePixelRatio,matchMedia('(pointer: coarse)').matches?1.35:1.5));game.renderer.shadowMap.enabled=!software&&quality!=='performance';game.renderer.shadowMap.needsUpdate=true;fovLabel.textContent=fov+'°';sensitivityLabel.textContent=sensitivity.toFixed(1)+'×';}
+function applyGameSettings(){const quality=qualitySetting.value,fov=Number(fovSetting.value),sensitivity=Number(sensitivitySetting.value),software=!!game.renderer.softwareRenderer;localStorage.setItem('ns_quality',quality);localStorage.setItem('ns_fov',String(fov));localStorage.setItem('ns_sensitivity',String(sensitivity));game.camera.fov=fov;game.camera.updateProjectionMatrix();game.feel?.setBaseFov(fov);game.mouseSensitivity=sensitivity;if(game.world.applyQuality)game.world.applyQuality(quality);else{game.renderer.setPixelRatio(software?Math.min(devicePixelRatio,.8):1);game.renderer.shadowMap.enabled=!software&&quality!=='performance';}fovLabel.textContent=fov+'°';sensitivityLabel.textContent=sensitivity.toFixed(1)+'×';}
 qualitySetting.value=localStorage.getItem('ns_quality')||'high';fovSetting.value=localStorage.getItem('ns_fov')||'72';sensitivitySetting.value=localStorage.getItem('ns_sensitivity')||'1';volumeSetting.value=localStorage.getItem('ns_master_volume')||'72';volumeLabel.textContent=volumeSetting.value+'%';game.audio.setVolume(volumeSetting.value);applyGameSettings();
 document.querySelector('#settingsBtn').addEventListener('click',()=>{openSystemMenu('settingsOverlay');});
 qualitySetting.addEventListener('change',applyGameSettings);fovSetting.addEventListener('input',applyGameSettings);sensitivitySetting.addEventListener('input',applyGameSettings);volumeSetting.addEventListener('input',()=>{volumeLabel.textContent=game.audio.setVolume(volumeSetting.value)+'%';});

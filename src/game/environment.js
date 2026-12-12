@@ -32,6 +32,13 @@ export class EnvironmentSystem {
     this.persistTimer=0;
     this.lastAppliedMinute=Math.floor(this.time*60);
     this.isTestMode=isTestMode;
+    // Shadow maps are a full extra scene pass. At night the sun is nearly
+    // black, so re-rendering the whole city into a 2048² depth map buys no
+    // visible result while still costing the player frame time. The map is
+    // frozen after dusk (point lights never cast shadows anyway) and resumes
+    // automatically at dawn.
+    this.allowShadows=true;
+    this.daylight=0;
     // Software rasterizers (CI smoke tests, machines without a GPU) cannot
     // afford thousands of transparency-sorted rain segments; keep the mood
     // but cut the fill cost so the first frame stays interactive.
@@ -104,6 +111,8 @@ export class EnvironmentSystem {
   save(){localStorage.setItem('ns_world_time',String(this.time));localStorage.setItem('ns_world_day',String(this.day));localStorage.setItem('ns_world_weather',this.weather);localStorage.setItem('ns_world_auto_weather',this.autoWeather?'1':'0');}
   apply(){
     const h=this.time,day=smooth(5,7.4,h)*(1-smooth(16.8,19.2,h));
+    this.daylight=day;
+    this.sun.shadow.autoUpdate=this.allowShadows&&day>.18;
     const sunrise=Math.max(0,1-Math.abs(h-6.3)/2.3),sunset=Math.max(0,1-Math.abs(h-18.2)/2.5),twilight=Math.max(sunrise,sunset);
     const sky=new THREE.Color('#050b19').lerp(new THREE.Color('#93c2df'),day*.8).lerp(new THREE.Color('#d87955'),twilight*.32);
     const ground=new THREE.Color('#080e19').lerp(new THREE.Color('#3f5059'),day*.72);
