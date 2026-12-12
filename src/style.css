@@ -49,6 +49,18 @@
 .environment-presets button{padding:9px 3px;border:1px solid #e9c46a44;background:#e9c46a12;color:#f3dda1;border-radius:6px;font-size:10px}
 @media(max-width:700px){.environment-menu{padding:20px}.environment-presets button{font-size:9px}.topbar #environmentBtn{font-size:8px;padding:7px 6px}}
 
+/* Live in-game clock and day/night cycle readout */
+.world-clock{display:flex;align-items:center;gap:8px;padding:6px 10px;border:1px solid #ffffff24;border-radius:8px;background:#071017c9;color:#cfe0e8;pointer-events:none;white-space:nowrap}
+.world-clock b{font:700 15px 'Barlow Condensed';letter-spacing:.07em;color:#a7f1ff;font-variant-numeric:tabular-nums;text-shadow:0 0 10px #1ee6ff55}
+.world-clock span{font-size:10px;color:#9bacb5;letter-spacing:.04em}
+.environment-day{display:flex;justify-content:space-between;gap:10px;margin-top:8px;color:#81939e;font-size:10px}
+.environment-day b{color:#e9c46a;font:700 12px 'Barlow Condensed'}
+.environment-note{display:block;margin-top:10px;color:#81939e;font-size:10px;line-height:1.6}
+#autoWeatherToggle{width:100%;margin-top:10px}
+@media(max-width:1200px){.topbar .district{display:none}.topbar{gap:8px}}
+@media(max-width:900px){.world-clock span{display:none}.world-clock{padding:5px 8px}.world-clock b{font-size:12px}}
+@media(max-width:700px){.world-clock{padding:4px 6px}.world-clock b{font-size:11px}.environment-day{flex-direction:column;gap:3px}}
+
 /* Progression systems, save screen and responsive compact HUD */
 .system-action{min-width:74px;padding:8px 12px;border:1px solid #42d9ef66;border-radius:6px;background:#102a35;color:#a9f4ff;font:700 11px 'Noto Sans SC',sans-serif;cursor:pointer}
 .system-action:disabled{opacity:.42;cursor:not-allowed;border-color:#71818a55;background:#1a2228;color:#87949b}

@@ -1,6 +1,9 @@
 import * as THREE from 'three';
 
 const WEATHER = ['clear','rain','snow','fog'];
+// Smoke tests pin the weather so screenshot runs stay deterministic while the
+// clock itself is still exercised.
+const isTestMode = typeof location !== 'undefined' && new URLSearchParams(location.search).get('test') === '1';
 const clamp01 = v => THREE.MathUtils.clamp(v,0,1);
 const smooth = (a,b,x) => { const t=clamp01((x-a)/(b-a)); return t*t*(3-2*t); };
 
@@ -14,6 +17,16 @@ export class EnvironmentSystem {
     // One-time migration for players who still carry the old daytime/clear
     // defaults in storage: move them to the new night-rain art direction.
     if(localStorage.getItem('ns_look_rev')!=='2'){this.time=21.4;this.weather='rain';localStorage.setItem('ns_look_rev','2');localStorage.setItem('ns_world_time',String(this.time));localStorage.setItem('ns_world_weather',this.weather);}
+    this.day=Math.max(1,Math.floor(Number(localStorage.getItem('ns_world_day')||1))||1);
+    // 1 real second = 1 in-game minute, so a full 24 h day lasts 24 real minutes.
+    this.timeScale=60;
+    this.autoWeather=localStorage.getItem('ns_world_auto_weather')!=='0'&&!isTestMode;
+    this.weatherHold=2+Math.random()*3;
+    this.rainLevel=this.weather==='rain'?1:0;
+    this.snowLevel=this.weather==='snow'?1:0;
+    this.persistTimer=0;
+    this.lastAppliedMinute=Math.floor(this.time*60);
+    this.isTestMode=isTestMode;
     // Software rasterizers (CI smoke tests, machines without a GPU) cannot
     // afford thousands of transparency-sorted rain segments; keep the mood
     // but cut the fill cost so the first frame stays interactive.
@@ -51,6 +64,9 @@ export class EnvironmentSystem {
     }));
     this.skyDome.frustumCulled=false;this.skyDome.renderOrder=-10;scene.add(this.skyDome);
     this.apply();
+    this.rain.visible=this.rainLevel>0;this.rain.material.opacity=.3*this.rainLevel;
+    this.snow.visible=this.snowLevel>0;this.snow.material.opacity=.9*this.snowLevel;
+    this.rippleGroup.visible=this.rainLevel>0;
   }
   resetRain(i,initial=false){
     let x,z;do{const ux=Math.random()-.5,uz=Math.random()-.5;x=ux*34;z=uz*34;}while(x*x+z*z<4.8);
@@ -62,8 +78,19 @@ export class EnvironmentSystem {
   resetSnow(i,initial=false){
     const n=i*3;this.snowPositions[n]=(Math.random()-.5)*32;this.snowPositions[n+1]=initial?Math.random()*16:13+Math.random()*4;this.snowPositions[n+2]=(Math.random()-.5)*32;
   }
-  setTime(hour){this.time=THREE.MathUtils.clamp(Number(hour)||0,0,23.99);localStorage.setItem('ns_world_time',String(this.time));this.apply();}
-  setWeather(weather){if(!WEATHER.includes(weather))return;this.weather=weather;localStorage.setItem('ns_world_weather',weather);this.apply();}
+  setTime(hour){this.time=THREE.MathUtils.clamp(Number(hour)||0,0,23.999);this.lastAppliedMinute=-1;this.apply();this.save();}
+  setWeather(weather){if(!WEATHER.includes(weather))return;this.weather=weather;this.weatherHold=2+Math.random()*3;this.lastAppliedMinute=-1;this.apply();this.save();}
+  setAutoWeather(enabled){this.autoWeather=!!enabled;if(this.autoWeather)this.weatherHold=2+Math.random()*3;this.save();}
+  pickWeather(){
+    const night=this.time<6||this.time>=19;
+    const pool=night?[['rain',4],['fog',2.2],['clear',2],['snow',1.1]]:[['clear',4.4],['rain',2.6],['fog',1.4],['snow',1]];
+    const options=pool.filter(([kind])=>kind!==this.weather);
+    let total=options.reduce((sum,[,weight])=>sum+weight,0),roll=Math.random()*total;
+    const next=options.find(([,weight])=>{roll-=weight;return roll<=0;})?.[0]||options[0][0];
+    this.setWeather(next);
+    this.weatherHold=2+Math.random()*3;
+  }
+  save(){localStorage.setItem('ns_world_time',String(this.time));localStorage.setItem('ns_world_day',String(this.day));localStorage.setItem('ns_world_weather',this.weather);localStorage.setItem('ns_world_auto_weather',this.autoWeather?'1':'0');}
   apply(){
     const h=this.time,day=smooth(5.1,8,h)*(1-smooth(17.1,20.2,h));
     const sunrise=Math.max(0,1-Math.abs(h-6.3)/2.3),sunset=Math.max(0,1-Math.abs(h-18.2)/2.5),twilight=Math.max(sunrise,sunset);
@@ -87,16 +114,34 @@ export class EnvironmentSystem {
     // In overcast weather the sun is a diffuse cloud glow, not a hard disc.
     this.sunGlow.material.opacity=this.weather==='rain'?.42:this.weather==='snow'?.55:.92;
     this.sunDisc.visible=this.weather!=='rain'&&this.weather!=='snow';
-    this.rain.visible=this.weather==='rain';this.snow.visible=this.weather==='snow';
-    this.rain.material.opacity=this.weather==='rain'?.3:0;
   }
   update(dt,center){
+    if(dt>0&&Number.isFinite(dt)){
+      this.time+=dt/this.timeScale;
+      while(this.time>=24){this.time-=24;this.day++;}
+      if(this.autoWeather){
+        this.weatherHold-=dt/60;
+        if(this.weatherHold<=0)this.pickWeather();
+      }
+      const minute=Math.floor(this.time*60);
+      if(minute!==this.lastAppliedMinute){this.lastAppliedMinute=minute;this.apply();}
+      this.persistTimer+=dt;
+      if(this.persistTimer>=5){this.persistTimer=0;this.save();}
+    }
+    // Rain and snow fade in/out over roughly a second instead of popping when
+    // the schedule flips the weather.
+    this.rainLevel=THREE.MathUtils.damp(this.rainLevel,this.weather==='rain'?1:0,3.6,dt||0);
+    this.snowLevel=THREE.MathUtils.damp(this.snowLevel,this.weather==='snow'?1:0,3.6,dt||0);
+    this.rain.visible=this.rainLevel>.01;this.rain.material.opacity=.3*this.rainLevel;
+    this.snow.visible=this.snowLevel>.01;this.snow.material.opacity=.9*this.snowLevel;
+    this.rippleGroup.visible=this.rainLevel>.04;
     this.camera.getWorldPosition(this.skyDome.position);
     if(this.sunVisual.visible){const forward=new THREE.Vector3(0,0,-1).applyQuaternion(this.camera.quaternion).normalize();const up=new THREE.Vector3(0,1,0).applyQuaternion(this.camera.quaternion).normalize();const side=new THREE.Vector3().crossVectors(forward,up).normalize();const azimuth=Math.atan2(this.sun.position.x,-this.sun.position.z);this.sunVisual.position.copy(this.camera.position).addScaledVector(forward,62).addScaledVector(up,13).addScaledVector(side,Math.sin(azimuth)*5);this.sunVisual.quaternion.copy(this.camera.quaternion);}
-    if(this.weather==='rain'){
+    if(this.rainLevel>.01){
       for(let i=0;i<this.rainCount;i++){const n=i*6;this.rainPositions[n]+=dt*1.1;this.rainPositions[n+1]-=dt*25;this.rainPositions[n+3]+=dt*1.1;this.rainPositions[n+4]-=dt*25;if(this.rainPositions[n+1]<0)this.resetRain(i);}
       this.rain.position.set(center?.x||0,0,center?.z||0);this.rain.geometry.attributes.position.needsUpdate=true;
-      this.rippleGroup.visible=true;
+    }
+    if(this.rippleGroup.visible){
       const px=center?.x||0,pz=center?.z||0;
       for(const ripple of this.ripples){
         ripple.age+=dt;
@@ -107,14 +152,12 @@ export class EnvironmentSystem {
         }
         const t=Math.min(1,ripple.age/ripple.life);
         ripple.mesh.scale.setScalar(.55+t*1.1);
-        ripple.mesh.material.opacity=(1-t)*.3;
+        ripple.mesh.material.opacity=(1-t)*.3*this.rainLevel;
       }
-    }else if(this.weather==='snow'){
-      this.rippleGroup.visible=false;
+    }
+    if(this.snowLevel>.01){
       for(let i=0;i<this.snowCount;i++){const n=i*3;this.snowPositions[n]+=Math.sin(performance.now()*.0005+i)*dt*.22;this.snowPositions[n+1]-=dt*(.7+(i%7)*.12);if(this.snowPositions[n+1]<0)this.resetSnow(i);}
       this.snow.position.set(center?.x||0,0,center?.z||0);this.snow.geometry.attributes.position.needsUpdate=true;
-    }else{
-      this.rippleGroup.visible=false;
     }
   }
   dispose(){this.scene.remove(this.rain,this.snow,this.rippleGroup,this.sunVisual,this.skyDome);this.sunDisc.geometry.dispose();this.sunDisc.material.dispose();this.sunGlow.material.map?.dispose();this.sunGlow.material.dispose();this.skyDome.geometry.dispose();this.skyDome.material.dispose();this.rain.geometry.dispose();this.rain.material.dispose();this.snow.geometry.dispose();this.snow.material.dispose();for(const ripple of this.ripples){ripple.mesh.material.dispose();}this.ripples[0]?.mesh.geometry.dispose();}

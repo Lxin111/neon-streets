@@ -81,15 +81,33 @@ game.onUpdate=s=>{const safeMax=Number.isFinite(s.maxHp)&&s.maxHp>0?s.maxHp:100,
 game.onToast=msg=>{toastEl.textContent=msg;toastEl.classList.add('show');clearTimeout(game.toastTimer);game.toastTimer=setTimeout(()=>toastEl.classList.remove('show'),1800);};game.onAchievement=n=>renderLists();renderSystems();
 game.onWeaponChest=show=>{if(show){document.querySelector('#weaponOverlay').classList.remove('hidden');game.paused=true;document.exitPointerLock?.();}};
 game.onStatsToggle=()=>{const el=document.querySelector('#statsOverlay');if(el.classList.contains('hidden')){if([...document.querySelectorAll('.overlay')].some(x=>x!==el&&!x.classList.contains('hidden')))return;el.classList.remove('hidden');}else el.classList.add('hidden');syncModalPause();};
-const environmentOverlay=document.querySelector('#environmentOverlay'),environmentBtn=document.querySelector('#environmentBtn'),worldTime=document.querySelector('#worldTime'),worldTimeLabel=document.querySelector('#worldTimeLabel'),worldWeather=document.querySelector('#worldWeather');
-const formatWorldTime=value=>{const hours=Math.floor(Number(value)),minutes=Math.round((Number(value)-hours)*60);return String(hours).padStart(2,'0')+':'+String(minutes).padStart(2,'0');};
-const syncEnvironmentControls=()=>{worldTime.value=game.world.environment.time;worldTimeLabel.textContent=formatWorldTime(worldTime.value);worldWeather.value=game.world.environment.weather;};
+const environmentOverlay=document.querySelector('#environmentOverlay'),environmentBtn=document.querySelector('#environmentBtn'),worldTime=document.querySelector('#worldTime'),worldTimeLabel=document.querySelector('#worldTimeLabel'),worldDayLabel=document.querySelector('#worldDayLabel'),worldWeather=document.querySelector('#worldWeather'),autoWeatherToggle=document.querySelector('#autoWeatherToggle');
+const formatWorldTime=value=>{const total=Math.floor((Number(value)||0)*60);return String(Math.floor(total/60)%24).padStart(2,'0')+':'+String(total%60).padStart(2,'0');};
+const syncEnvironmentControls=()=>{const env=game.world.environment;worldTime.value=env.time;worldTimeLabel.textContent=formatWorldTime(env.time);worldDayLabel.textContent=String(env.day);worldWeather.value=env.weather;autoWeatherToggle.textContent=env.autoWeather?'暂停自动轮换':'恢复自动轮换';};
+const worldClockTime=document.querySelector('#worldClockTime'),worldClockMeta=document.querySelector('#worldClockMeta');
+const weatherNames={clear:'晴',rain:'雨',snow:'雪',fog:'雾'};
+let clockKey='',lastWeatherShown=game.world.environment.weather;
+const syncWorldClock=()=>{
+  const env=game.world.environment;
+  const total=Math.floor(env.time*60)%1440;
+  const timeText=String(Math.floor(total/60)).padStart(2,'0')+':'+String(total%60).padStart(2,'0');
+  const metaText='第 '+env.day+' 天 · '+(weatherNames[env.weather]||env.weather);
+  if(env.weather!==lastWeatherShown){
+    lastWeatherShown=env.weather;
+    if(!env.isTestMode)game.onToast?.('天气变化：'+(weatherNames[env.weather]||env.weather));
+  }
+  const key=timeText+'|'+metaText;
+  if(key!==clockKey){clockKey=key;worldClockTime.textContent=timeText;worldClockMeta.textContent=metaText;}
+  if(!environmentOverlay.classList.contains('hidden')){worldTime.value=env.time;worldTimeLabel.textContent=timeText;worldDayLabel.textContent=String(env.day);}
+};
+setInterval(syncWorldClock,250);syncWorldClock();
 const closeEnvironment=()=>{environmentOverlay.classList.add('hidden');syncModalPause();};
 game.onEnvironmentToggle=()=>{if(environmentOverlay.classList.contains('hidden')){if([...document.querySelectorAll('.overlay')].some(x=>x!==environmentOverlay&&!x.classList.contains('hidden')))return;syncEnvironmentControls();environmentOverlay.classList.remove('hidden');syncModalPause();}else closeEnvironment();};
 environmentBtn.addEventListener('click',()=>game.onEnvironmentToggle());
 document.querySelector('#closeEnvironment').addEventListener('click',closeEnvironment);
 worldTime.addEventListener('input',()=>{game.world.environment.setTime(worldTime.value);worldTimeLabel.textContent=formatWorldTime(worldTime.value);});
-worldWeather.addEventListener('change',()=>game.world.environment.setWeather(worldWeather.value));
+worldWeather.addEventListener('change',()=>{game.world.environment.setWeather(worldWeather.value);syncEnvironmentControls();});
+autoWeatherToggle.addEventListener('click',()=>{const env=game.world.environment;env.setAutoWeather(!env.autoWeather);syncEnvironmentControls();game.onToast?.(env.autoWeather?'天气自动轮换已开启':'天气已切换为手动锁定');});
 document.querySelectorAll('[data-time-preset]').forEach(button=>button.addEventListener('click',()=>{game.world.environment.setTime(button.dataset.timePreset);syncEnvironmentControls();}));
 syncEnvironmentControls();
 
@@ -124,4 +142,4 @@ const actions={attack:()=>game.attack(),dodge:()=>game.dodge(),block:()=>game.se
 document.querySelectorAll('[data-action]').forEach(btn=>{const a=btn.dataset.action;btn.addEventListener('pointerdown',e=>{e.preventDefault();actions[a]?.();});if(a==='block'){const up=()=>game.setBlock(false);btn.addEventListener('pointerup',up);btn.addEventListener('pointerleave',up);btn.addEventListener('pointercancel',up);}});
 const stick=document.querySelector('#stick'),knob=document.querySelector('#stickKnob');let stickId=null;
 function stickMove(e){if(stickId!==e.pointerId)return;const r=stick.getBoundingClientRect(),cx=r.left+r.width/2,cy=r.top+r.height/2;let dx=e.clientX-cx,dy=e.clientY-cy,len=Math.hypot(dx,dy),max=37;if(len>max){dx=dx/len*max;dy=dy/len*max;}knob.style.transform='translate('+dx+'px,'+dy+'px)';game.setMobileMove(dx/max,-dy/max);}
-stick.addEventListener('pointerdown',e=>{stickId=e.pointerId;stick.setPointerCapture(stickId);stickMove(e);});stick.addEventListener('pointermove',stickMove);function stickEnd(){stickId=null;knob.style.transform='';game.setMobileMove(0,0);}stick.addEventListener('pointerup',stickEnd);stick.addEventListener('pointercancel',stickEnd);window.addEventListener('resize',()=>world.resize());renderLists();renderSystems();window.addEventListener('pagehide',()=>game.saveCampaign());
+stick.addEventListener('pointerdown',e=>{stickId=e.pointerId;stick.setPointerCapture(stickId);stickMove(e);});stick.addEventListener('pointermove',stickMove);function stickEnd(){stickId=null;knob.style.transform='';game.setMobileMove(0,0);}stick.addEventListener('pointerup',stickEnd);stick.addEventListener('pointercancel',stickEnd);window.addEventListener('resize',()=>world.resize());renderLists();renderSystems();window.addEventListener('pagehide',()=>{game.saveCampaign();game.world.environment.save();});
