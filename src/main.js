@@ -14,7 +14,7 @@ function setLoadingProgress(value,task){
   loadingTask.textContent=task;
 }
 const nextFrame=()=>new Promise(resolve=>{let finished=false;const done=()=>{if(finished)return;finished=true;resolve();};if(typeof requestAnimationFrame==='function')requestAnimationFrame(done);setTimeout(done,40);});
-setLoadingProgress(3,'正在初始化 WebGL 图形设备…');
+setLoadingProgress(3,'正在初始化图形设备与扫描材质…');
 await nextFrame();
 const app=document.querySelector('#app');
 const world=await createWorld(setLoadingProgress);

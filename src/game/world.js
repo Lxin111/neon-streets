@@ -42,7 +42,7 @@ async function loadPbrTextureSets(onProgress=()=>{}) {
       try {
         const texture = await Promise.race([
           loader.loadAsync(`${import.meta.env.BASE_URL}textures/${job.filename}`),
-          new Promise((_, reject) => { timer = setTimeout(() => reject(new Error('texture timeout: ' + job.filename)), 20000); })
+          new Promise((_, reject) => { timer = setTimeout(() => reject(new Error('texture timeout: ' + job.filename)), 15000); })
         ]);
         texture.colorSpace = job.mapKind === 'diff' ? THREE.SRGBColorSpace : THREE.NoColorSpace;
         texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
@@ -54,7 +54,7 @@ async function loadPbrTextureSets(onProgress=()=>{}) {
       } finally {
         clearTimeout(timer);
         done++;
-        onProgress(3.2 + (done / Math.max(1, total)) * 1.8, `正在载入扫描材质 ${done}/${total}…`);
+        onProgress(3.2 + (done / Math.max(1, total)) * 6.3, `正在载入扫描材质 ${done}/${total}…`);
       }
     }));
     const sets = {};
