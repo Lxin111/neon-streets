@@ -431,14 +431,20 @@ export class FighterGame{
   const url=`${import.meta.env.BASE_URL}models/nathan-photogrammetry.glb`;
   return new Promise(resolve=>{
    let settled=false;const finish=value=>{if(settled)return;settled=true;resolve(value);};
-   const apply=gltf=>{
+   const apply=async gltf=>{
     try{
      this.realisticAsset=gltf;this.realisticAssetKind='renderpeople-scan';
      const enemies=this.enemies.filter(enemy=>!enemy.dead&&!enemy.elite&&!enemy.boss);
      for(let i=0;i<enemies.length;i++){
       try{this.attachRealisticModel(enemies[i]);}
       catch(error){console.warn('真人扫描角色应用失败，保留基础模型。',error);this.realisticAssetError=error;}
-      if(i%2===1){onProgress((i+1)/Math.max(1,enemies.length));}
+      onProgress((i+1)/Math.max(1,enemies.length));
+      // Clone/skin setup is CPU work; yield every two enemies so the first
+      // playable frames and input remain responsive during scan attachment.
+      if(i%2===1)await new Promise(resolve=>{
+       if(typeof requestAnimationFrame==='function')requestAnimationFrame(()=>resolve());
+       else setTimeout(resolve,16);
+      });
      }
      finish(true);
     }catch(error){this.realisticAssetError=error;console.warn('真人扫描模型处理失败，使用基础角色。',error);finish(false);}
