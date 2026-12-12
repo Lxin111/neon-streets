@@ -39,20 +39,22 @@ function pickMap(files, kind) {
   };
   const candidates = files.filter(file => patterns[kind].test(file.path));
   if (!candidates.length) return null;
-  const has1k = candidates.some(file => /(^|\/)1k(\/|$)/i.test(file.path));
-  const resolutionFiltered = has1k
-    ? candidates.filter(file => /(^|\/)1k(\/|$)/i.test(file.path))
+  // Use 2K source maps for the visually dominant albedo and normal channels;
+  // 1K remains sufficient for roughness/height/metal masks. Fall back to the
+  // best available resolution when a provider asset lacks the preferred tier.
+  const targetResolution = kind === 'diff' || kind === 'normal' ? '2k' : '1k';
+  const hasTarget = candidates.some(file => new RegExp('(^|/)' + targetResolution + '(/|$)', 'i').test(file.path));
+  const resolutionFiltered = hasTarget
+    ? candidates.filter(file => new RegExp('(^|/)' + targetResolution + '(/|$)', 'i').test(file.path))
     : candidates;
-  // 1K JPG normal maps are roughly six times smaller than their lossless PNG
-  // counterparts (0.3–1.2 MB vs 5.5 MB each). At city scale the JPG artifacts
-  // are invisible, and the smaller set stops the initial load stalling at 3%.
   const preferred = ['jpg', 'jpeg', 'png'];
   resolutionFiltered.sort((a, b) => {
     const rank = file => {
       const ext = path.extname(new URL(file.url).pathname).slice(1).toLowerCase();
       const format = preferred.indexOf(ext);
-      const res = file.path.match(/(^|\/)(\\d+k)(\/|$)/i)?.[2]?.toLowerCase();
-      return (res === '1k' ? 0 : res === '2k' ? 10 : res === '4k' ? 20 : 30) + (format < 0 ? 9 : format);
+      const res = file.path.match(/(^|\\/)(\\d+k)(\\/|$)/i)?.[2]?.toLowerCase();
+      const resolutionRank = res === targetResolution ? 0 : res === '1k' ? 10 : res === '2k' ? 20 : res === '4k' ? 30 : 40;
+      return resolutionRank + (format < 0 ? 9 : format);
     };
     return rank(a) - rank(b);
   });
