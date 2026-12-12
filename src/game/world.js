@@ -517,7 +517,7 @@ function makeStreetLamp(group,x,z){
   // Keep the atmospheric halo tight around the luminaire; a large billboard
   // turned each distant lamp into a floating white orb against the sky.
   const halo=new THREE.Sprite(new THREE.SpriteMaterial({map:getLampGlowTexture(),color:'#6fe4ff',transparent:true,opacity:.15,blending:THREE.AdditiveBlending,depthWrite:false}));
-  halo.position.set(x+.76,4.3,z);halo.scale.set(.62,.62,1);group.add(halo);
+  halo.position.set(x+.76,4.3,z);halo.scale.set(.62,.62,1);halo.userData.nightGlow=.15;group.add(halo);
   const light=new THREE.PointLight('#42dfff',15,12,2);light.position.set(x+.76,4.05,z);group.add(light);
 }
 // A lit bus shelter turns the east sidewalk into a believable waiting place
@@ -843,6 +843,7 @@ export async function createWorld(onProgress = () => {}) {
     envMapIntensity: 1.5, transparent: true, opacity: .74, depthWrite: false
   });
   const puddles = [[-3.4,-6.2,1.7,1.05,.4],[4.2,-3.1,1.25,.8,-.7],[-5.6,2.8,2.1,1.2,.2],[2.9,5.4,1.45,.9,1.1],[-1.8,8.2,1.8,.7,-.3],[7.9,-7.4,1.5,1.1,.9],[-8,7,1.3,.85,-.9],[.8,1.6,1.1,.6,.3]];
+  const puddleMeshes = [];
   for (const [px, pz, sx, sz, rot] of puddles) {
     const puddle = new THREE.Mesh(new THREE.CircleGeometry(1, 28), puddleMaterial);
     puddle.rotation.x = -Math.PI / 2;
@@ -851,6 +852,7 @@ export async function createWorld(onProgress = () => {}) {
     puddle.scale.set(sx, sz, 1);
     puddle.renderOrder = 1;
     city.add(puddle);
+    puddleMeshes.push(puddle);
   }
   const crosswalk = detailedSurface('#c9c7bc','concrete',14,.78,.02);
   for (let i = -4; i <= 4; i++) {
@@ -1029,11 +1031,15 @@ export async function createWorld(onProgress = () => {}) {
   onProgress(94, '正在合并街区模型并优化绘制批次…');
   await yieldToUI();
   flushBoxBatches(city);
-  // Collect every authored point light so the environment system can fade the
-  // neon spill down during daylight instead of leaving noon lit like midnight.
-  const nightLights=[];
-  city.traverse(object=>{if(object.isPointLight)nightLights.push({light:object,base:object.intensity});});
-  const environment = new EnvironmentSystem(scene,camera,hemisphere,sun,softwareRenderer,nightLights);
+  // Collect every authored point light and lamp halo so the environment system
+  // can fade neon spill and lamp glow down during daylight instead of leaving
+  // noon lit like midnight.
+  const nightLights=[],nightHalos=[];
+  city.traverse(object=>{
+    if(object.isPointLight)nightLights.push({light:object,base:object.intensity});
+    if(object.isSprite&&object.userData.nightGlow)nightHalos.push({sprite:object,base:object.userData.nightGlow});
+  });
+  const environment = new EnvironmentSystem(scene,camera,hemisphere,sun,softwareRenderer,{nightLights,nightHalos,puddles:puddleMeshes,asphalt});
   return {
     scene, camera, renderer, composer, city, buildingColliders, environment, pbrTextureKinds:Object.keys(pbrTextureSets),
     update(dt) {

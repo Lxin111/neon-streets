@@ -49,8 +49,9 @@ try {
     await page.evaluate(hour => {
       const env = window.__NEON_STREETS_TEST__.world.environment;
       env.setAutoWeather(false); env.setWeather('clear');
-      env.rainLevel = 0; env.snowLevel = 0;
+      env.rainLevel = 0; env.snowLevel = 0; env.wetness = 0;
       env.rain.visible = false; env.snow.visible = false; env.rippleGroup.visible = false;
+      env.update(0, game.player.root.position);
       env.setTime(hour);
     }, hour);
     await page.waitForTimeout(350);
@@ -187,8 +188,14 @@ try {
     const oneSecond = env.time;
     env.update(10, game.player.root.position);
     const after = env.time, afterDay = env.day;
-    env.setTime(12); const noonSun = env.sun.intensity, noonStars = env.skyUniforms.starStrength.value;
-    env.setTime(0); const nightSun = env.sun.intensity, nightStars = env.skyUniforms.starStrength.value;
+    env.setTime(12); const noonSun = env.sun.intensity, noonStars = env.skyUniforms.starStrength.value, noonHalo = env.nightHalos[0]?.sprite.material.opacity ?? 0;
+    env.setTime(0); const nightSun = env.sun.intensity, nightStars = env.skyUniforms.starStrength.value, nightHalo = env.nightHalos[0]?.sprite.material.opacity ?? 0;
+    // Wet asphalt must dry out after the rain stops.
+    env.setWeather('rain'); env.update(.5, game.player.root.position); env.update(.5, game.player.root.position); env.update(.5, game.player.root.position);
+    const wetRoad = env.wetness, wetPuddle = env.puddleMaterial?.opacity ?? 0;
+    env.setWeather('clear');
+    for (let i = 0; i < 8; i++) env.update(.5, game.player.root.position);
+    const dryRoad = env.wetness, dryPuddleVisible = env.puddles.some(p => p.visible);
     const beforeWeather = env.weather;
     env.setAutoWeather(true); env.weatherHold = 0; env.update(.02, game.player.root.position);
     const autoChanged = env.weather !== beforeWeather, autoHold = env.weatherHold;
@@ -204,11 +211,13 @@ try {
     const lightningFired = env.flash > 0 && env.lightningLight.intensity > 0 && thunderCued;
     env.onLightning = previousLightning;
     env.isTestMode = true; env.flash = 0; env.lightningLight.intensity = 0;
-    return { oneSecond, after, beforeDay, afterDay, scale: env.timeScale, noonSun, nightSun, noonStars, nightStars, autoChanged, autoHold, lightningFired };
+    return { oneSecond, after, beforeDay, afterDay, scale: env.timeScale, noonSun, nightSun, noonStars, nightStars, noonHalo, nightHalo, wetRoad, wetPuddle, dryRoad, dryPuddleVisible, autoChanged, autoHold, lightningFired };
   });
   const nearClock = (a, b) => Math.abs(a - b) < 1e-6;
   if (clockCycle.scale !== 60 || !nearClock(clockCycle.oneSecond, 23.9 + 1 / 60) || clockCycle.afterDay !== clockCycle.beforeDay + 1 || !nearClock(clockCycle.after, 5 / 60)) throw new Error('Game clock must advance 1 in-game minute per real second and roll over at midnight: ' + JSON.stringify(clockCycle));
   if (!(clockCycle.noonSun > clockCycle.nightSun + .5) || !(clockCycle.nightStars > clockCycle.noonStars + .15)) throw new Error('Day/night lighting did not cross-fade between noon and midnight: ' + JSON.stringify(clockCycle));
+  if (!(clockCycle.nightHalo > clockCycle.noonHalo * 2)) throw new Error('Street-lamp halos did not fade under daylight: ' + JSON.stringify(clockCycle));
+  if (!(clockCycle.wetRoad > .8) || !(clockCycle.wetPuddle > .5) || !(clockCycle.dryRoad < .3) || clockCycle.dryPuddleVisible) throw new Error('Wet road did not dry out after rain: ' + JSON.stringify(clockCycle));
   if (!clockCycle.autoChanged || !(clockCycle.autoHold > 0)) throw new Error('Automatic weather rotation did not pick a new weather: ' + JSON.stringify(clockCycle));
   if (!clockCycle.lightningFired) throw new Error('Night rain did not trigger lightning and thunder: ' + JSON.stringify(clockCycle));
   console.log('PASS: game clock advances 1 minute per real second and wraps at midnight');

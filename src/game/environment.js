@@ -8,8 +8,11 @@ const clamp01 = v => THREE.MathUtils.clamp(v,0,1);
 const smooth = (a,b,x) => { const t=clamp01((x-a)/(b-a)); return t*t*(3-2*t); };
 
 export class EnvironmentSystem {
-  constructor(scene,camera,hemi,sun,softwareRenderer=false,nightLights=[]) {
-    this.scene=scene;this.camera=camera;this.hemi=hemi;this.sun=sun;this.nightLights=nightLights;
+  constructor(scene,camera,hemi,sun,softwareRenderer=false,options={}) {
+    this.scene=scene;this.camera=camera;this.hemi=hemi;this.sun=sun;
+    this.nightLights=options.nightLights||[];this.nightHalos=options.nightHalos||[];
+    this.puddles=options.puddles||[];this.puddleMaterial=this.puddles[0]?.material||null;
+    this.puddleBaseOpacity=this.puddleMaterial?.opacity??.74;this.asphalt=options.asphalt||null;
     const savedTime=Number(localStorage.getItem('ns_world_time') ?? 21.4);
     this.time=Number.isFinite(savedTime)?THREE.MathUtils.clamp(savedTime,0,23.75):21.4;
     this.weather=localStorage.getItem('ns_world_weather') || 'rain';
@@ -24,6 +27,8 @@ export class EnvironmentSystem {
     this.weatherHold=2+Math.random()*3;
     this.rainLevel=this.weather==='rain'?1:0;
     this.snowLevel=this.weather==='snow'?1:0;
+    this.wetTarget=this.weather==='rain'?1:this.weather==='snow'?.5:this.weather==='fog'?.72:0;
+    this.wetness=this.wetTarget;
     this.persistTimer=0;
     this.lastAppliedMinute=Math.floor(this.time*60);
     this.isTestMode=isTestMode;
@@ -122,6 +127,9 @@ export class EnvironmentSystem {
     // Neon spill follows the clock: full strength at night, a third at noon.
     const nightFactor=.3+.7*(1-day);
     for(const entry of this.nightLights)entry.light.intensity=entry.base*nightFactor;
+    // Street-lamp halos are night atmosphere, not permanent floating orbs.
+    for(const entry of this.nightHalos)entry.sprite.material.opacity=entry.base*(.08+.92*(1-day));
+    this.wetTarget=this.weather==='rain'?1:this.weather==='snow'?.5:this.weather==='fog'?.72:0;
     // The prefiltered neon environment should not tint wet asphalt cyan under
     // a midday sky; keep it strongest after dark.
     this.scene.environmentIntensity=.68*(1-day*.55);
@@ -155,6 +163,14 @@ export class EnvironmentSystem {
     const flicker=this.flash>0?this.flash*(1.25+.9*Math.sin(performance.now()*.055)):0;
     this.lightningLight.intensity=flicker*2.8;
     if(this.hemi)this.hemi.intensity=this.baseHemiIntensity+flicker*.55;
+    // The road dries out under clear skies: puddles fade and asphalt reflections
+    // soften instead of staying mirror-wet on a sunny noon.
+    this.wetness=THREE.MathUtils.damp(this.wetness,this.wetTarget,2.1,(dt||0));
+    if(this.puddleMaterial){
+      this.puddleMaterial.opacity=this.puddleBaseOpacity*this.wetness;
+      for(const puddle of this.puddles)puddle.visible=this.wetness>.03;
+    }
+    if(this.asphalt){this.asphalt.envMapIntensity=.55+1.15*this.wetness;this.asphalt.roughness=.33+.17*(1-this.wetness);}
     // Rain and snow fade in/out over roughly a second instead of popping when
     // the schedule flips the weather.
     this.rainLevel=THREE.MathUtils.damp(this.rainLevel,this.weather==='rain'?1:0,3.6,dt||0);
