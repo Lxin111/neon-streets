@@ -40,6 +40,11 @@ try {
   await page.evaluate(() => document.querySelector('#hud').classList.add('hidden'));
   await page.screenshot({ path: 'artifacts/desktop-clean.png', timeout: 120000 });
   // Day/night ladder for lighting review: dawn, noon and dusk under clear sky.
+  await page.evaluate(() => {
+    const { game } = window.__NEON_STREETS_TEST__;
+    window.__REVIEW_DAY_ENEMIES__ = game.enemies.map(enemy => [enemy.model.root, enemy.model.root.visible]);
+    for (const enemy of game.enemies) enemy.model.root.visible = false;
+  });
   for (const [name, hour] of [['dawn', 6.3], ['noon', 12], ['dusk', 18.2]]) {
     await page.evaluate(hour => {
       const env = window.__NEON_STREETS_TEST__.world.environment;
@@ -51,7 +56,12 @@ try {
     await page.waitForTimeout(350);
     await page.screenshot({ path: `artifacts/desktop-${name}.png`, timeout: 120000 });
   }
-  await page.evaluate(() => { const env=window.__NEON_STREETS_TEST__.world.environment; env.setWeather('rain'); env.setTime(21.4); });
+  await page.evaluate(() => {
+    const env=window.__NEON_STREETS_TEST__.world.environment;
+    env.setWeather('rain'); env.setTime(21.4);
+    for (const [root, visible] of window.__REVIEW_DAY_ENEMIES__ || []) root.visible = visible;
+    delete window.__REVIEW_DAY_ENEMIES__;
+  });
   // Sidewalk-level shot so planters, hydrants, bins and wall clutter can be
   // reviewed without walking there by hand.
   await page.evaluate(() => {

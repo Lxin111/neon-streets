@@ -8,8 +8,8 @@ const clamp01 = v => THREE.MathUtils.clamp(v,0,1);
 const smooth = (a,b,x) => { const t=clamp01((x-a)/(b-a)); return t*t*(3-2*t); };
 
 export class EnvironmentSystem {
-  constructor(scene,camera,hemi,sun,softwareRenderer=false) {
-    this.scene=scene;this.camera=camera;this.hemi=hemi;this.sun=sun;
+  constructor(scene,camera,hemi,sun,softwareRenderer=false,nightLights=[]) {
+    this.scene=scene;this.camera=camera;this.hemi=hemi;this.sun=sun;this.nightLights=nightLights;
     const savedTime=Number(localStorage.getItem('ns_world_time') ?? 21.4);
     this.time=Number.isFinite(savedTime)?THREE.MathUtils.clamp(savedTime,0,23.75):21.4;
     this.weather=localStorage.getItem('ns_world_weather') || 'rain';
@@ -92,24 +92,32 @@ export class EnvironmentSystem {
   }
   save(){localStorage.setItem('ns_world_time',String(this.time));localStorage.setItem('ns_world_day',String(this.day));localStorage.setItem('ns_world_weather',this.weather);localStorage.setItem('ns_world_auto_weather',this.autoWeather?'1':'0');}
   apply(){
-    const h=this.time,day=smooth(5.1,8,h)*(1-smooth(17.1,20.2,h));
+    const h=this.time,day=smooth(5,7.4,h)*(1-smooth(16.8,19.2,h));
     const sunrise=Math.max(0,1-Math.abs(h-6.3)/2.3),sunset=Math.max(0,1-Math.abs(h-18.2)/2.5),twilight=Math.max(sunrise,sunset);
-    const sky=new THREE.Color('#050b19').lerp(new THREE.Color('#7da9c8'),day*.72).lerp(new THREE.Color('#d87955'),twilight*.32);
-    const ground=new THREE.Color('#080e19').lerp(new THREE.Color('#34424b'),day*.65);
+    const sky=new THREE.Color('#050b19').lerp(new THREE.Color('#93c2df'),day*.8).lerp(new THREE.Color('#d87955'),twilight*.32);
+    const ground=new THREE.Color('#080e19').lerp(new THREE.Color('#3f5059'),day*.72);
     if(this.weather==='fog'){sky.lerp(new THREE.Color('#a0a9ad'),.48);ground.lerp(new THREE.Color('#78858a'),.55);}
     if(this.weather==='rain'){sky.multiplyScalar(.68);ground.multiplyScalar(.82);}
     if(this.weather==='snow'){sky.lerp(new THREE.Color('#a8c8dc'),.3);ground.lerp(new THREE.Color('#9eabb4'),.35);}
     this.scene.background.copy(sky);
-    this.skyUniforms.topColor.value.copy(sky).lerp(new THREE.Color('#101c33'),.62).multiplyScalar(.94);
-    this.skyUniforms.horizonColor.value.copy(sky).lerp(new THREE.Color('#2b4a66'),.52).lerp(new THREE.Color('#4a3040'),(1-day)*.3).multiplyScalar(this.weather==='rain'?1.12:1);
+    this.skyUniforms.topColor.value.copy(sky).lerp(new THREE.Color('#132238'),.62*(1-day*.72)).multiplyScalar(.94+day*.1);
+    this.skyUniforms.horizonColor.value.copy(sky).lerp(new THREE.Color('#37536b'),.52*(1-day*.65)).lerp(new THREE.Color('#4a3040'),(1-day)*.3).multiplyScalar(this.weather==='rain'?1.12:1);
     this.skyUniforms.starStrength.value=(1-day)*(this.weather==='clear'?.9:this.weather==='rain'?.22:.45);
     if(this.scene.fog){this.scene.fog.color.copy(sky).lerp(this.skyUniforms.horizonColor.value,.45);this.scene.fog.density=this.weather==='fog'?.027:this.weather==='rain'?.014:this.weather==='snow'?.011:.0065+(1-day)*.003;}
     this.hemi.color.copy(new THREE.Color('#a8c9e5').lerp(new THREE.Color('#e4d7c0'),day*.55));
-    this.hemi.groundColor.copy(ground);this.hemi.intensity=.55+day*.45;
+    this.hemi.groundColor.copy(ground);
+    const weatherDay=this.weather==='fog'?.58:this.weather==='rain'?.72:this.weather==='snow'?.86:1;
+    this.hemi.intensity=.55+day*.78*weatherDay;
     const angle=(h/24)*Math.PI*2-Math.PI/2;
     this.sun.position.set(Math.cos(angle)*34,Math.max(3,Math.sin(angle)*42),-18);
-    this.sun.intensity=.1+day*1.55;
+    this.sun.intensity=.1+day*1.75*(this.weather==='fog'?.35:this.weather==='rain'?.58:this.weather==='snow'?.72:1);
     this.sun.color.set(this.weather==='snow'?'#dcecff':this.weather==='rain'||this.weather==='fog'?'#a9bac9':twilight>.25?'#ffbd88':'#b8d8ff');
+    // Neon spill follows the clock: full strength at night, a third at noon.
+    const nightFactor=.3+.7*(1-day);
+    for(const entry of this.nightLights)entry.light.intensity=entry.base*nightFactor;
+    // The prefiltered neon environment should not tint wet asphalt cyan under
+    // a midday sky; keep it strongest after dark.
+    this.scene.environmentIntensity=.68*(1-day*.55);
     this.sunVisual.visible=day>.04&&this.time>5&&this.time<20.2;this.sunDisc.material.color.set(twilight>.2?'#ffcf91':'#fff0b3');
     // In overcast weather the sun is a diffuse cloud glow, not a hard disc.
     this.sunGlow.material.opacity=this.weather==='rain'?.42:this.weather==='snow'?.55:.92;

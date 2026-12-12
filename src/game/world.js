@@ -1029,7 +1029,11 @@ export async function createWorld(onProgress = () => {}) {
   onProgress(94, '正在合并街区模型并优化绘制批次…');
   await yieldToUI();
   flushBoxBatches(city);
-  const environment = new EnvironmentSystem(scene,camera,hemisphere,sun,softwareRenderer);
+  // Collect every authored point light so the environment system can fade the
+  // neon spill down during daylight instead of leaving noon lit like midnight.
+  const nightLights=[];
+  city.traverse(object=>{if(object.isPointLight)nightLights.push({light:object,base:object.intensity});});
+  const environment = new EnvironmentSystem(scene,camera,hemisphere,sun,softwareRenderer,nightLights);
   return {
     scene, camera, renderer, composer, city, buildingColliders, environment, pbrTextureKinds:Object.keys(pbrTextureSets),
     update(dt) {
