@@ -47,6 +47,7 @@ try {
   });
   for (const [name, hour] of [['dawn', 6.3], ['noon', 12], ['dusk', 18.2]]) {
     await page.evaluate(hour => {
+      const { game } = window.__NEON_STREETS_TEST__;
       const env = window.__NEON_STREETS_TEST__.world.environment;
       env.setAutoWeather(false); env.setWeather('clear');
       env.rainLevel = 0; env.snowLevel = 0; env.wetness = 0;
