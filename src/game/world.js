@@ -480,8 +480,10 @@ function makeStreetLamp(group,x,z){
   const pole=new THREE.Mesh(new THREE.CylinderGeometry(.055,.085,4.6,10),metal);
   pole.position.set(x,2.3,z);pole.castShadow=true;group.add(pole);
   box(.95,.09,.1,metal,x+.38,4.42,z,group);box(.42,.14,.3,glow,x+.76,4.3,z,group);
-  const halo=new THREE.Sprite(new THREE.SpriteMaterial({map:getLampGlowTexture(),color:'#6fe4ff',transparent:true,opacity:.34,blending:THREE.AdditiveBlending,depthWrite:false}));
-  halo.position.set(x+.76,4.3,z);halo.scale.set(1.38,1.38,1);group.add(halo);
+  // Keep the atmospheric halo tight around the luminaire; a large billboard
+  // turned each distant lamp into a floating white orb against the sky.
+  const halo=new THREE.Sprite(new THREE.SpriteMaterial({map:getLampGlowTexture(),color:'#6fe4ff',transparent:true,opacity:.2,blending:THREE.AdditiveBlending,depthWrite:false}));
+  halo.position.set(x+.76,4.3,z);halo.scale.set(.8,.8,1);group.add(halo);
   const light=new THREE.PointLight('#42dfff',15,12,2);light.position.set(x+.76,4.05,z);group.add(light);
 }
 // A lit bus shelter turns the east sidewalk into a believable waiting place
@@ -509,6 +511,80 @@ function addBusShelter(group,x,z){
   box(1.2,1.82,.06,frame,x+1.16,1.32,z-.95,group);
   const spill=new THREE.PointLight('#ff74b8',6,4.5,2);spill.position.set(x+.7,1.3,z-.95);group.add(spill);
   return {type:'box',minX:x-1.45,maxX:x+1.3,minZ:z-2.1,maxZ:z+2.1};
+}
+// Concrete planter boxes with low shrubs: cheap, but they add a green, living
+// note to the neon and make the sidewalk edge read at a glance.
+function addPlanter(group,x,z,seed=1){
+  const stone=detailedSurface('#4b4e48','stone',861+seed,.84,.05),soil=mat('#151310',.96,.02);
+  const shrub=detailedSurface('#2b4236','foliage',864+seed,.95,.02);
+  box(.92,.46,1.78,stone,x,.32,z,group);
+  box(1.02,.09,1.88,stone,x,.585,z,group);
+  box(.76,.055,1.6,soil,x,.625,z,group);
+  for(let i=0;i<6;i++){
+    const bush=new THREE.Mesh(new THREE.IcosahedronGeometry(.26,1),shrub);
+    bush.position.set(x+((i%2)-.5)*.42,.76+((i*13)%3)*.06,z-.66+i*.26);
+    bush.scale.set(1.05,1+(i%3)*.11,1.05);bush.castShadow=true;bush.receiveShadow=true;group.add(bush);
+  }
+  return {type:'box',minX:x-.55,maxX:x+.55,minZ:z-.95,maxZ:z+.95};
+}
+// Weathered red hydrant with a silver bonnet; small enough to be street
+// dressing, bright enough to become a landmark on the dark pavement.
+function addHydrant(group,x,z,seed=1){
+  const paint=detailedSurface('#7d2b23','metal',871+seed,.6,.32),capMat=detailedSurface('#9aa09a','metal',874+seed,.38,.74);
+  const add=(geo,material,py)=>{const mesh=new THREE.Mesh(geo,material);mesh.position.set(x,py,z);mesh.castShadow=true;mesh.receiveShadow=true;group.add(mesh);return mesh;};
+  add(new THREE.CylinderGeometry(.17,.2,.14,12),paint,.1);
+  add(new THREE.CylinderGeometry(.13,.155,.55,12),paint,.42);
+  add(new THREE.SphereGeometry(.15,12,10),paint,.71);
+  add(new THREE.CylinderGeometry(.05,.06,.1,6),capMat,.82);
+  for(const side of [-1,1]){
+    const nozzle=new THREE.Mesh(new THREE.CylinderGeometry(.075,.09,.14,10),paint);
+    nozzle.rotation.z=Math.PI/2;nozzle.position.set(x+side*.17,.52,z);nozzle.castShadow=true;group.add(nozzle);
+    const cap=new THREE.Mesh(new THREE.CylinderGeometry(.1,.1,.05,10),capMat);
+    cap.rotation.z=Math.PI/2;cap.position.set(x+side*.245,.52,z);group.add(cap);
+  }
+  const nut=new THREE.Mesh(new THREE.CylinderGeometry(.035,.035,.09,6),capMat);nut.position.set(x+0,.88,z);group.add(nut);
+  return {type:'circle',x,z,r:.28};
+}
+// A dented utility cabinet with vent slats and a hazard plate.
+function addUtilityCabinet(group,x,z,side=1){
+  const shell=detailedSurface('#2f3f3a','metal',881,.52,.58),trim=detailedSurface('#182120','metal',882,.44,.72);
+  box(.56,1.36,.95,shell,x,.78,z,group);
+  box(.62,.07,1.03,trim,x,1.48,z,group);
+  box(.6,.06,1.0,trim,x,.06,z,group);
+  box(.014,.5,.74,trim,x+side*.282,1.02,z,group);
+  for(let i=0;i<5;i++)box(.016,.022,.64,trim,x+side*.29,1.13-i*.062,z,group);
+  box(.016,.14,.26,glowMat('#3a2a12',.5,.2,'#ffb64a',.75),x+side*.292,1.36,z,group);
+  return {type:'box',minX:x-.34,maxX:x+.34,minZ:z-.55,maxZ:z+.55};
+}
+// Trash bags, a flattened crate and cardboard stacked beside the bins.
+function addTrashPile(group,x,z,seed=1){
+  const bagMat=mat('#161b1c',.48,.04),cardMat=detailedSurface('#6f5a3c','concrete',891+seed,.92,.02);
+  for(let i=0;i<4;i++){
+    const bag=new THREE.Mesh(new THREE.IcosahedronGeometry(.3,1),bagMat);
+    bag.position.set(x+((i%2)-.5)*.5,.3+((i*7)%3)*.02,z-.3+i*.25);
+    bag.scale.set(1.05,.86+(i%2)*.16,.95);bag.rotation.y=i*1.7;bag.castShadow=true;bag.receiveShadow=true;group.add(bag);
+  }
+  const crate=new THREE.Mesh(new THREE.BoxGeometry(.62,.1,.44),cardMat);
+  crate.position.set(x+.35,.06,z+.4);crate.rotation.y=.3;crate.castShadow=true;crate.receiveShadow=true;group.add(crate);
+  const boxc=new THREE.Mesh(new THREE.BoxGeometry(.44,.34,.36),cardMat);
+  boxc.position.set(x-.44,.18,z+.34);boxc.rotation.y=-.22;boxc.castShadow=true;boxc.receiveShadow=true;group.add(boxc);
+}
+// Wall-mounted AC units and downpipes break up the flat lower facades.
+function addFacadeUtilities(group,buildings){
+  const acMat=detailedSurface('#4a5357','metal',901,.6,.45),ductMat=detailedSurface('#2b3438','metal',902,.5,.7);
+  let count=0;
+  buildings.forEach(b=>{
+    if(count>=10||Math.abs(b.x)<12.6||Math.abs(b.x)>31||Math.abs(b.z)>42)return;
+    const side=Math.sign(b.x),faceX=b.x-side*b.w/2;
+    const az=b.z+((count%3)-1)*b.d*.28;
+    const ac=new THREE.Mesh(new THREE.BoxGeometry(.52,.46,.78),acMat);
+    ac.position.set(faceX-side*.15,2.9+(count%2)*.34,az);ac.castShadow=true;ac.receiveShadow=true;group.add(ac);
+    for(let i=0;i<4;i++)box(.02,.34,.014,ductMat,faceX-side*.42,2.86+(count%2)*.34,az-.27+i*.18,group);
+    const pipe=new THREE.Mesh(new THREE.CylinderGeometry(.052,.052,3.9,8),ductMat);
+    pipe.position.set(faceX-side*.05,1.98,az+.62);pipe.castShadow=true;group.add(pipe);
+    for(const py of [.5,2.4,3.7])box(.16,.05,.05,ductMat,faceX-side*.11,py,az+.62,group);
+    count++;
+  });
 }
 // --- Street life: hover traffic, a rooftop surveillance hologram and curb furniture ---
 // Rooftops are visible from street level, so a little HVAC/antenna clutter
@@ -571,11 +647,15 @@ function makeHoverCar(color,accent,seed=1){
     const podLight=new THREE.Mesh(new THREE.BoxGeometry(.02,.035,.72),stripMat);podLight.position.set(side*.695,-.12,.05);group.add(podLight);
   }
   const headBar=new THREE.Mesh(new THREE.BoxGeometry(.56,.05,.06),headMat);headBar.position.set(0,.03,-1.245);group.add(headBar);
-  // Wide, flat headlight bloom reads as a lamp bar rather than a UFO orb when
-  // the car is seen head-on from street level.
-  const headGlow=new THREE.Sprite(new THREE.SpriteMaterial({map:getLampGlowTexture(),color:'#c8fbff',transparent:true,opacity:.22,blending:THREE.AdditiveBlending,depthWrite:false}));headGlow.position.set(0,.04,-1.3);headGlow.scale.set(1.15,.46,1);group.add(headGlow);
+  // Fixed forward-facing glow cards instead of billboard sprites: they stay a
+  // wide light bar from any angle and cannot become round orbs in the sky.
+  const glowCard=(w,h,color,opacity,z)=>{
+    const card=new THREE.Mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshBasicMaterial({map:getLampGlowTexture(),color,transparent:true,opacity,blending:THREE.AdditiveBlending,depthWrite:false,toneMapped:false,side:THREE.DoubleSide}));
+    card.position.set(0,.04,z);group.add(card);return card;
+  };
+  glowCard(1.05,.44,'#c8fbff',.26,-1.3);
   const rearBar=new THREE.Mesh(new THREE.BoxGeometry(.62,.045,.05),tailMat);rearBar.position.set(0,.02,1.04);group.add(rearBar);
-  const rearGlow=new THREE.Sprite(new THREE.SpriteMaterial({map:getLampGlowTexture(),color:'#ff3355',transparent:true,opacity:.28,blending:THREE.AdditiveBlending,depthWrite:false}));rearGlow.position.set(0,.04,1.08);rearGlow.scale.set(.95,.4,1);group.add(rearGlow);
+  glowCard(.88,.38,'#ff3355',.3,1.1);
   // Lit canopy rim ties the glass house into the body silhouette at distance.
   box(.5,.02,.56,stripMat,0,.39,.12,group);
   // Hover pads glow underneath, which is the main visual cue that these are
@@ -867,6 +947,11 @@ export async function createWorld(onProgress = () => {}) {
   const dummy=new THREE.Object3D();
   bollardPositions.forEach(([bx,bz],i)=>{dummy.position.set(bx,.41,bz);dummy.updateMatrix();postMesh.setMatrixAt(i,dummy.matrix);dummy.position.set(bx,.62,bz);dummy.updateMatrix();bandMesh.setMatrixAt(i,dummy.matrix);});
   postMesh.instanceMatrix.needsUpdate=true;bandMesh.instanceMatrix.needsUpdate=true;postMesh.castShadow=true;postMesh.receiveShadow=true;city.add(postMesh,bandMesh);
+  for(const [px,pz,s] of [[-10.7,1,1],[10.7,1.6,2],[-10.7,17.4,3],[10.7,21.2,4],[-10.7,-20.6,5]])buildingColliders.push(addPlanter(city,px,pz,s));
+  for(const [hx,hz,s] of [[-10.2,-13.4,1],[10.1,14.3,2]])buildingColliders.push(addHydrant(city,hx,hz,s));
+  buildingColliders.push(addUtilityCabinet(city,-12.2,-11.6,-1),addUtilityCabinet(city,12.2,16.4,1));
+  addTrashPile(city,-9.55,3.95,1);addTrashPile(city,9.5,-3.9,2);
+  addFacadeUtilities(city,buildings);
   // A rooftop surveillance hologram anchors the skyline and casts magenta
   // light onto the wet facades below.
   const holoBuilding=buildings.filter(b=>b.x<0&&b.z<0).sort((a,b)=>Math.hypot(a.x,a.z)-Math.hypot(b.x,b.z))[0]||buildings[0];
