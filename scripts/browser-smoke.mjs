@@ -39,6 +39,22 @@ try {
   // silhouette and shoulder geometry can be inspected without playing.
   await page.evaluate(() => document.querySelector('#hud').classList.add('hidden'));
   await page.screenshot({ path: 'artifacts/desktop-clean.png', timeout: 120000 });
+  // Sidewalk-level shot so planters, hydrants, bins and wall clutter can be
+  // reviewed without walking there by hand.
+  await page.evaluate(() => {
+    const { game } = window.__NEON_STREETS_TEST__;
+    window.__REVIEW_STREET_RESTORE__ = { pos: game.player.root.position.clone(), yaw: game.cameraYaw };
+    game.player.root.position.set(-4.6, 0, 6.8);
+    game.cameraYaw = .8;
+  });
+  await page.waitForTimeout(700);
+  await page.screenshot({ path: 'artifacts/desktop-street-detail.png', timeout: 120000 });
+  await page.evaluate(() => {
+    const { game } = window.__NEON_STREETS_TEST__;
+    const restore = window.__REVIEW_STREET_RESTORE__;
+    if (restore) { game.player.root.position.copy(restore.pos); game.cameraYaw = restore.yaw; }
+    delete window.__REVIEW_STREET_RESTORE__;
+  });
   await page.evaluate(() => {
     const { game } = window.__NEON_STREETS_TEST__;
     const enemy = game.enemies.find(e => !e.dead && !e.boss);
@@ -138,6 +154,8 @@ try {
   console.log('PASS: health HUD displays finite current/max HP (' + hpLabel + ')');
   const sunVisible = await page.evaluate(() => { const t = window.__NEON_STREETS_TEST__; t.world.environment.setTime(12); t.world.environment.update(.016,t.game.player.root.position); const p=t.world.environment.sunVisual.position.clone().project(t.world.camera); return t.world.environment.sunVisual.visible && p.y>.05 && Math.abs(p.x)<.9; });
   if (!sunVisible) throw new Error('Daytime sun visual is not visible above the player at noon.');
+  // Restore the night-rain art direction for the remaining review screenshots.
+  await page.evaluate(() => { window.__NEON_STREETS_TEST__.world.environment.setTime(21.4); });
   const repairedHealth = await page.evaluate(() => { const {game}=window.__NEON_STREETS_TEST__; game.hp=NaN; game.maxHp=NaN; game.updateUI(); return document.querySelector('#hpText').textContent; });
   if (/NaN|undefined|null/.test(repairedHealth)) throw new Error('Health HUD did not recover from corrupted HP state: '+repairedHealth);
   console.log('PASS: corrupt HP state self-recovers to finite HUD values');

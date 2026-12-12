@@ -84,6 +84,9 @@ export class EnvironmentSystem {
     this.sun.intensity=.1+day*1.55;
     this.sun.color.set(this.weather==='snow'?'#dcecff':this.weather==='rain'||this.weather==='fog'?'#a9bac9':twilight>.25?'#ffbd88':'#b8d8ff');
     this.sunVisual.visible=day>.04&&this.time>5&&this.time<20.2;this.sunDisc.material.color.set(twilight>.2?'#ffcf91':'#fff0b3');
+    // In overcast weather the sun is a diffuse cloud glow, not a hard disc.
+    this.sunGlow.material.opacity=this.weather==='rain'?.42:this.weather==='snow'?.55:.92;
+    this.sunDisc.visible=this.weather!=='rain'&&this.weather!=='snow';
     this.rain.visible=this.weather==='rain';this.snow.visible=this.weather==='snow';
     this.rain.material.opacity=this.weather==='rain'?.3:0;
   }
