@@ -878,7 +878,7 @@ export async function createWorld(onProgress = () => {}) {
     addWetGlow(city, signX, signZ, color, faceX ? -Math.sign(signX) : 0, faceX ? 0 : -Math.sign(signZ));
   }
   addRooftopDetails(city,buildings);
-  const trunk = detailedSurface('#59483a','bark',21,.96), leaves = detailedSurface('#435d4c','foliage',22,.94), bench = detailedSurface('#564b3e','wood',23,.88), bin = detailedSurface('#34484a','metal',24,.48,.58);
+  const trunk = detailedSurface('#59483a','bark',21,.96), leaves = detailedSurface('#435d4c','foliage',22,.94), bench = detailedSurface('#564b3e','wood',23,.88), bin = detailedSurface('#3c5257','metal',24,.44,.5);
   for (const [x, z] of [[-13, -13], [13, -13], [-13, 13], [13, 13], [-29, 0], [29, 0], [0, 29], [0, -29]]) {
     const t = new THREE.Mesh(new THREE.CylinderGeometry(.18, .24, 2, 12), trunk);
     t.position.set(x, 1, z); t.castShadow = true; t.receiveShadow=true; city.add(t);
@@ -938,6 +938,8 @@ export async function createWorld(onProgress = () => {}) {
     box(.75,1.05,.75,bin,x,.53,z,city);box(.84,.13,.84,manholeEdge,x,.12+1.05,z,city);
     box(.88,.08,.88,bin,x,1.14,z,city);box(.28,.12,.08,manholeEdge,x,1.23,z-.36,city);
     for(let rib=0;rib<5;rib++){const rx=x-.3+rib*.15;box(.035,.78,.025,manholeEdge,rx,.54,z-.39,city);}
+    // A low cyan strip keeps the dark bin readable against the wet pavement.
+    box(.8,.03,.8,glowMat('#12262c',.35,.35,'#2fd8ff',.55),x,1.03,z,city);
     buildingColliders.push({ type: 'box', minX: x - .48, maxX: x + .48, minZ: z - .48, maxZ: z + .48 });
   }
   // Curb bollards keep the pavement edge readable and give the wet street a
