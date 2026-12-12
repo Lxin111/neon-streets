@@ -578,8 +578,8 @@ function addFacadeUtilities(group,buildings){
     const side=Math.sign(b.x),faceX=b.x-side*b.w/2;
     const az=b.z+((count%3)-1)*b.d*.28;
     const ac=new THREE.Mesh(new THREE.BoxGeometry(.52,.46,.78),acMat);
-    ac.position.set(faceX-side*.15,2.9+(count%2)*.34,az);ac.castShadow=true;ac.receiveShadow=true;group.add(ac);
-    for(let i=0;i<4;i++)box(.02,.34,.014,ductMat,faceX-side*.42,2.86+(count%2)*.34,az-.27+i*.18,group);
+    ac.position.set(faceX-side*.15,4.35+(count%2)*.3,az);ac.castShadow=true;ac.receiveShadow=true;group.add(ac);
+    for(let i=0;i<4;i++)box(.02,.34,.014,ductMat,faceX-side*.42,4.31+(count%2)*.3,az-.27+i*.18,group);
     const pipe=new THREE.Mesh(new THREE.CylinderGeometry(.052,.052,3.9,8),ductMat);
     pipe.position.set(faceX-side*.05,1.98,az+.62);pipe.castShadow=true;group.add(pipe);
     for(const py of [.5,2.4,3.7])box(.16,.05,.05,ductMat,faceX-side*.11,py,az+.62,group);
