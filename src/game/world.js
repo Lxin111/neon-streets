@@ -320,6 +320,35 @@ function makeBuilding(group,x,z,w,d,h,color,seed){
   const shopPanes=[glowMat('#2c2013',.28,.22,'#ffb45e',1.05),glowMat('#122229',.22,.3,'#66e2ff',.95),glowMat('#26141f',.26,.24,'#ff6fae',1)];
   const shopCores=[glowMat('#4a3218',.18,.18,'#ffe0ad',1.55),glowMat('#1d3c48',.16,.24,'#b8f4ff',1.4),glowMat('#421c31',.18,.2,'#ffc2df',1.45)];
   const shopAwning=mat('#161d23',.92,.02),shopTrim=mat('#2a343c',.5,.55);
+  // Dark interior silhouettes sit a few millimetres in front of the glowing
+  // glass. Opaque emissive panes read as blank cyan slabs up close otherwise;
+  // shelves, server racks and mannequins instantly sell a lived-in shopfront.
+  const shopSil=mat('#050b10',.94,.01);
+  const addShopInterior=(axis,dir,tangent,out,bayW,tone)=>{
+    const off=out+dir*.034,depth=.014;
+    const put=(along,y,wAlong,h,matRef)=>{if(axis==='z')box(wAlong,h,depth,matRef,tangent+along,y,off,group);else box(depth,h,wAlong,matRef,off,y,tangent+along,group);};
+    put(0,.66,bayW*.56,.24,shopSil);put(0,.86,bayW*.56,.05,shopSil);
+    if(tone===2){
+      for(const s of [-1,1]){
+        const a=s*bayW*.19;
+        put(a,1.72,.11,.11,shopSil);put(a,1.38,.17,.55,shopSil);
+        put(a,.93,.13,.32,shopSil);put(a,1.62,.24,.03,shopSil);
+      }
+    }else if(tone===1){
+      for(const s of [-1,1]){
+        const a=s*bayW*.2;
+        put(a,1.5,.22,1.04,shopSil);
+        for(let row=0;row<3;row++)put(a+s*.045,1.16+row*.28,.034,.034,shopCores[tone]);
+      }
+    }else{
+      for(let row=0;row<3;row++){
+        const y=.98+row*.34;
+        put(0,y,bayW*.52,.028,shopSil);
+        for(let k=-1;k<=1;k++)put(k*bayW*.14,y+.09,.09,.1,shopCores[tone]);
+      }
+    }
+    put(0,2.24,bayW*.34,.025,shopCores[tone]);
+  };
   const addStorefront=(axis,dir)=>{
     const span=axis==='z'?w:d,bays=Math.max(2,Math.floor(span/2.3)),usable=span-.9,bayW=usable/bays;
     const faceZ=z+dir*(d/2),faceX=x+dir*(w/2);
@@ -333,6 +362,7 @@ function makeBuilding(group,x,z,w,d,h,color,seed){
         box(.06,2.02,.08,shopTrim,px-bayW/2+.035,1.44,out+dir*.01,group);
         box(bayW-.06,.07,.08,shopTrim,px,2.43,out+dir*.01,group);
         box(bayW-.06,.12,.08,shopTrim,px,.42,out+dir*.01,group);
+        addShopInterior('z',dir,px,out,bayW,tone);
         if(bay===bays-1){box(.07,1.78,.03,shopTrim,px+.22,1.34,out+dir*.015,group);box(.05,.3,.035,shopCores[tone],px+.15,1.26,out+dir*.02,group);}
       }else{
         const pz=z+along,out=faceX+dir*.06;
@@ -341,6 +371,7 @@ function makeBuilding(group,x,z,w,d,h,color,seed){
         box(.08,2.02,.06,shopTrim,out+dir*.01,1.44,pz-bayW/2+.035,group);
         box(.08,.07,bayW-.06,shopTrim,out+dir*.01,2.43,pz,group);
         box(.08,.12,bayW-.06,shopTrim,out+dir*.01,.42,pz,group);
+        addShopInterior('x',dir,pz,out,bayW,tone);
         if(bay===bays-1){box(.03,1.78,.07,shopTrim,out+dir*.015,1.34,pz+.22,group);box(.035,.3,.05,shopCores[tone],out+dir*.02,1.26,pz+.15,group);}
       }
     }
@@ -550,18 +581,23 @@ function addHydrant(group,x,z,seed=1){
 }
 // A dented utility cabinet with vent slats and a hazard plate.
 function addUtilityCabinet(group,x,z,side=1){
-  const shell=detailedSurface('#2f3f3a','metal',881,.52,.58),trim=detailedSurface('#182120','metal',882,.44,.72);
+  const shell=detailedSurface('#46564f','metal',881,.5,.6),trim=detailedSurface('#26312f','metal',882,.42,.7);
   box(.56,1.36,.95,shell,x,.78,z,group);
   box(.62,.07,1.03,trim,x,1.48,z,group);
   box(.6,.06,1.0,trim,x,.06,z,group);
-  box(.014,.5,.74,trim,x+side*.282,1.02,z,group);
-  for(let i=0;i<5;i++)box(.016,.022,.64,trim,x+side*.29,1.13-i*.062,z,group);
-  box(.016,.14,.26,glowMat('#3a2a12',.5,.2,'#ffb64a',.75),x+side*.292,1.36,z,group);
+  // Recessed doors, vent slats, hazard plates and a cool top seam on both
+  // long faces keep the cabinet from reading as an unlit black slab.
+  for(const s of [-1,1]){
+    box(.014,.5,.74,trim,x+s*.282,1.02,z,group);
+    for(let i=0;i<5;i++)box(.016,.022,.64,trim,x+s*.29,1.13-i*.062,z,group);
+    box(.016,.14,.26,glowMat('#3a2a12',.5,.2,'#ffb64a',s===side?.95:.6),x+s*.292,1.36,z,group);
+    box(.018,.03,.8,glowMat('#12262c',.35,.4,'#49d8ff',.6),x+s*.293,1.46,z,group);
+  }
   return {type:'box',minX:x-.34,maxX:x+.34,minZ:z-.55,maxZ:z+.55};
 }
 // Trash bags, a flattened crate and cardboard stacked beside the bins.
 function addTrashPile(group,x,z,seed=1){
-  const bagMat=mat('#161b1c',.48,.04),cardMat=detailedSurface('#6f5a3c','concrete',891+seed,.92,.02);
+  const bagMat=mat('#232a2c',.5,.05),cardMat=detailedSurface('#6f5a3c','concrete',891+seed,.92,.02);
   for(let i=0;i<4;i++){
     const bag=new THREE.Mesh(new THREE.IcosahedronGeometry(.3,1),bagMat);
     bag.position.set(x+((i%2)-.5)*.5,.3+((i*7)%3)*.02,z-.3+i*.25);
