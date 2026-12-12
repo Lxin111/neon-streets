@@ -202,7 +202,7 @@ function hulkSnapshot(){return null;}
 function makeHulkBoss(scene){
  let root;
  try{root=new THREE.Group();scene.add(root);
- const skin=texturedMat('#8d8377','skin',91,.68),light=texturedMat('#a2988b','skin',92,.62),shadow=mat('#3c332c',.86),shorts=texturedMat('#2b2735','fabric',93,.9),hair=mat('#191817',.95),eye=new THREE.MeshStandardMaterial({color:'#2a0b0d',emissive:'#ff2638',emissiveIntensity:1.25,metalness:.2,roughness:.28}),crease=mat('#5c5147',.9),armor=texturedMat('#7f8b96','metal',94,.52,.24),armorLight=texturedMat('#b6c0c9','metal',95,.44,.3),armorDark=mat('#242b32',.7,.36),armorEdge=mat('#c9d4dc',.24,.9),cable=mat('#141313',.68,.2);
+ const skin=texturedMat('#8d8377','skin',91,.68),light=texturedMat('#a2988b','skin',92,.62),shadow=mat('#3c332c',.86),shorts=texturedMat('#3d3748','fabric',93,.9),hair=mat('#191817',.95),eye=new THREE.MeshStandardMaterial({color:'#2a0b0d',emissive:'#ff2638',emissiveIntensity:1.25,metalness:.2,roughness:.28}),crease=mat('#5c5147',.9),armor=texturedMat('#7f8b96','metal',94,.52,.24),armorLight=texturedMat('#b6c0c9','metal',95,.44,.3),armorDark=mat('#242b32',.7,.36),armorEdge=mat('#c9d4dc',.24,.9),cable=mat('#141313',.68,.2);
  for(const material of [skin,light,shadow,shorts,hair,eye,crease,armor,armorLight,armorDark,armorEdge,cable]){material.side=THREE.DoubleSide;material.needsUpdate=true;}
  // Sculpted loft meshes: continuous changing cross-sections replace the old stack of primitive balls.
  const loft=(profile,material,segments=40)=>{const g=organicGeometry(profile,segments);g.computeBoundingBox();g.computeBoundingSphere();const m=new THREE.Mesh(g,material);m.castShadow=true;m.receiveShadow=true;m.frustumCulled=false;m.visible=true;return m;};
@@ -300,6 +300,8 @@ function makeHulkBoss(scene){
  tasset(-.565,1.2,-.02,.075,.35,.38,0,0,.12);
  tasset(.565,1.2,-.02,.075,.35,.38,0,0,-.12);
  tasset(0,1.17,.335,.36,.35,.075,-.06,Math.PI,0);
+ // A lower belly lame closes the last dark gap above the thighs.
+ tasset(0,.94,-.315,.3,.24,.06,-.05,0,0,armorDark);
  for(const [x,y,z] of [[0,1.15,-.408],[-.305,1.16,-.34],[.305,1.16,-.34]]){
   const vent=new THREE.Mesh(new THREE.BoxGeometry(.048,.15,.014),eye);vent.position.set(x,y,z);vent.rotation.x=.05;root.add(vent);
  }
