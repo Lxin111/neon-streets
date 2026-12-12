@@ -52,7 +52,7 @@ function pickMap(files, kind) {
     const rank = file => {
       const ext = path.extname(new URL(file.url).pathname).slice(1).toLowerCase();
       const format = preferred.indexOf(ext);
-      const res = file.path.match(/(^|\\/)(\\d+k)(\\/|$)/i)?.[2]?.toLowerCase();
+      const res = file.path.split('/').find(part => /^[0-9]+k$/i.test(part))?.toLowerCase();
       const resolutionRank = res === targetResolution ? 0 : res === '1k' ? 10 : res === '2k' ? 20 : res === '4k' ? 30 : 40;
       return resolutionRank + (format < 0 ? 9 : format);
     };
