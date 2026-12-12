@@ -37,26 +37,34 @@ async function loadPbrTextureSets(onProgress=()=>{}) {
     // Load every map in parallel, but never let one stalled request hold the
     // whole game hostage: each texture gets a hard timeout and its own progress
     // tick so the loading bar keeps moving instead of freezing at 3%.
-    const results = await Promise.all(jobs.map(async job => {
-      let timer;
-      try {
-        const texture = await Promise.race([
-          loader.loadAsync(`${import.meta.env.BASE_URL}textures/${job.filename}`),
-          new Promise((_, reject) => { timer = setTimeout(() => reject(new Error('texture timeout: ' + job.filename)), 15000); })
-        ]);
-        texture.colorSpace = job.mapKind === 'diff' ? THREE.SRGBColorSpace : THREE.NoColorSpace;
-        texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
-        texture.anisotropy = 8;
-        return { kind: job.kind, mapKind: job.mapKind, texture };
-      } catch (error) {
-        console.warn('PBR map unavailable, falling back for this map: ' + job.filename, error);
-        return null;
-      } finally {
-        clearTimeout(timer);
-        done++;
-        onProgress(3.2 + (done / Math.max(1, total)) * 6.3, `正在载入扫描材质 ${done}/${total}…`);
+    const results = new Array(jobs.length);
+    let nextJob = 0;
+    const loadWorker = async () => {
+      while (nextJob < jobs.length) {
+        const index = nextJob++;
+        const job = jobs[index];
+        let timer;
+        try {
+          const texture = await Promise.race([
+            loader.loadAsync(`${import.meta.env.BASE_URL}textures/${job.filename}`),
+            new Promise((_, reject) => { timer = setTimeout(() => reject(new Error('texture timeout: ' + job.filename)), 15000); })
+          ]);
+          texture.colorSpace = job.mapKind === 'diff' ? THREE.SRGBColorSpace : THREE.NoColorSpace;
+          texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
+          texture.anisotropy = 8;
+          results[index] = { kind: job.kind, mapKind: job.mapKind, texture };
+        } catch (error) {
+          console.warn('PBR map unavailable, falling back for this map: ' + job.filename, error);
+          results[index] = null;
+        } finally {
+          clearTimeout(timer);
+          done++;
+          onProgress(3.2 + (done / Math.max(1, total)) * 6.3, `正在载入扫描材质 ${done}/${total}…`);
+        }
       }
-    }));
+    };
+    // Limit concurrent image decode and GPU uploads to avoid startup stalls.
+    await Promise.all(Array.from({ length: Math.min(4, jobs.length) }, () => loadWorker()));
     const sets = {};
     for (const result of results) {
       if (!result) continue;
