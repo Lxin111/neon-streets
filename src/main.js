@@ -99,11 +99,13 @@ const syncWorldClock=()=>{
   const key=timeText+'|'+metaText;
   if(key!==clockKey){clockKey=key;worldClockTime.textContent=timeText;worldClockMeta.textContent=metaText;}
   if(!environmentOverlay.classList.contains('hidden')){worldTime.value=env.time;worldTimeLabel.textContent=timeText;worldDayLabel.textContent=String(env.day);}
+  game.audio.setWeatherAmbience?.(env.rainLevel,env.snowLevel);
 };
 setInterval(syncWorldClock,250);syncWorldClock();
 const closeEnvironment=()=>{environmentOverlay.classList.add('hidden');syncModalPause();};
 game.onEnvironmentToggle=()=>{if(environmentOverlay.classList.contains('hidden')){if([...document.querySelectorAll('.overlay')].some(x=>x!==environmentOverlay&&!x.classList.contains('hidden')))return;syncEnvironmentControls();environmentOverlay.classList.remove('hidden');syncModalPause();}else closeEnvironment();};
 environmentBtn.addEventListener('click',()=>game.onEnvironmentToggle());
+game.world.environment.onLightning=()=>{window.setTimeout(()=>game.audio.play('thunder'),220+Math.random()*480);if(game.feel)game.feel.trauma=Math.min(1,(game.feel.trauma||0)+.07);};
 document.querySelector('#closeEnvironment').addEventListener('click',closeEnvironment);
 worldTime.addEventListener('input',()=>{game.world.environment.setTime(worldTime.value);worldTimeLabel.textContent=formatWorldTime(worldTime.value);});
 worldWeather.addEventListener('change',()=>{game.world.environment.setWeather(worldWeather.value);syncEnvironmentControls();});

@@ -193,12 +193,24 @@ try {
     env.setAutoWeather(true); env.weatherHold = 0; env.update(.02, game.player.root.position);
     const autoChanged = env.weather !== beforeWeather, autoHold = env.weatherHold;
     env.setAutoWeather(false);
-    return { oneSecond, after, beforeDay, afterDay, scale: env.timeScale, noonSun, nightSun, noonStars, nightStars, autoChanged, autoHold };
+    // Night rain must be able to fire a lightning flash and thunder callback.
+    env.isTestMode = false;
+    env.setWeather('rain'); env.rainLevel = 1; env.setTime(22);
+    env.flash = 0; env.lightningCooldown = -1;
+    let thunderCued = false;
+    const previousLightning = env.onLightning;
+    env.onLightning = () => { thunderCued = true; };
+    env.update(1 / 60, game.player.root.position);
+    const lightningFired = env.flash > 0 && env.lightningLight.intensity > 0 && thunderCued;
+    env.onLightning = previousLightning;
+    env.isTestMode = true; env.flash = 0; env.lightningLight.intensity = 0;
+    return { oneSecond, after, beforeDay, afterDay, scale: env.timeScale, noonSun, nightSun, noonStars, nightStars, autoChanged, autoHold, lightningFired };
   });
   const nearClock = (a, b) => Math.abs(a - b) < 1e-6;
   if (clockCycle.scale !== 60 || !nearClock(clockCycle.oneSecond, 23.9 + 1 / 60) || clockCycle.afterDay !== clockCycle.beforeDay + 1 || !nearClock(clockCycle.after, 5 / 60)) throw new Error('Game clock must advance 1 in-game minute per real second and roll over at midnight: ' + JSON.stringify(clockCycle));
   if (!(clockCycle.noonSun > clockCycle.nightSun + .5) || !(clockCycle.nightStars > clockCycle.noonStars + .15)) throw new Error('Day/night lighting did not cross-fade between noon and midnight: ' + JSON.stringify(clockCycle));
   if (!clockCycle.autoChanged || !(clockCycle.autoHold > 0)) throw new Error('Automatic weather rotation did not pick a new weather: ' + JSON.stringify(clockCycle));
+  if (!clockCycle.lightningFired) throw new Error('Night rain did not trigger lightning and thunder: ' + JSON.stringify(clockCycle));
   console.log('PASS: game clock advances 1 minute per real second and wraps at midnight');
   await page.waitForFunction(() => {
     const time = document.querySelector('#worldClockTime')?.textContent || '';

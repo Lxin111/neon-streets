@@ -53,6 +53,12 @@ export class EnvironmentSystem {
     this.rippleGroup.visible=false;scene.add(this.rippleGroup);
     const sunCanvas=document.createElement('canvas');sunCanvas.width=sunCanvas.height=256;const sunCtx=sunCanvas.getContext('2d');const sunGradient=sunCtx.createRadialGradient(128,128,18,128,128,126);sunGradient.addColorStop(0,'rgba(255,255,238,1)');sunGradient.addColorStop(.22,'rgba(255,226,145,.92)');sunGradient.addColorStop(.52,'rgba(255,174,70,.28)');sunGradient.addColorStop(1,'rgba(255,150,60,0)');sunCtx.fillStyle=sunGradient;sunCtx.fillRect(0,0,256,256);const sunTexture=new THREE.CanvasTexture(sunCanvas);sunTexture.colorSpace=THREE.SRGBColorSpace;
     this.sunVisual=new THREE.Group();this.sunDisc=new THREE.Mesh(new THREE.SphereGeometry(2.15,32,24),new THREE.MeshBasicMaterial({color:'#fff0b3',map:null}));this.sunGlow=new THREE.Sprite(new THREE.SpriteMaterial({map:sunTexture,color:'#ffd78b',transparent:true,opacity:.92,depthWrite:false,blending:THREE.AdditiveBlending}));this.sunGlow.scale.set(15,15,1);this.sunVisual.add(this.sunGlow,this.sunDisc);this.sunVisual.renderOrder=2;scene.add(this.sunVisual);
+    // Occasional lightning during night rain: a cold directional flash plus a
+    // low thunder cue. Kept out of test mode so CI screenshots stay stable.
+    this.onLightning=null;this.flash=0;this.lightningCooldown=8+Math.random()*14;
+    this.lightningLight=new THREE.DirectionalLight('#cfe4ff',0);
+    this.lightningLight.position.set(-10,26,-8);scene.add(this.lightningLight);
+    this.baseHemiIntensity=1;
     // A gradient sky dome replaces the flat clear color. At night it carries a
     // faint star field and a cold horizon haze; in rain the stars fade out.
     this.skyUniforms={topColor:{value:new THREE.Color('#03060d')},horizonColor:{value:new THREE.Color('#101d2d')},starStrength:{value:0}};
@@ -107,7 +113,8 @@ export class EnvironmentSystem {
     this.hemi.color.copy(new THREE.Color('#a8c9e5').lerp(new THREE.Color('#e4d7c0'),day*.55));
     this.hemi.groundColor.copy(ground);
     const weatherDay=this.weather==='fog'?.58:this.weather==='rain'?.72:this.weather==='snow'?.86:1;
-    this.hemi.intensity=.55+day*.78*weatherDay;
+    this.baseHemiIntensity=.55+day*.78*weatherDay;
+    this.hemi.intensity=this.baseHemiIntensity;
     const angle=(h/24)*Math.PI*2-Math.PI/2;
     this.sun.position.set(Math.cos(angle)*34,Math.max(3,Math.sin(angle)*42),-18);
     this.sun.intensity=.1+day*1.75*(this.weather==='fog'?.35:this.weather==='rain'?.58:this.weather==='snow'?.72:1);
@@ -135,7 +142,19 @@ export class EnvironmentSystem {
       if(minute!==this.lastAppliedMinute){this.lastAppliedMinute=minute;this.apply();}
       this.persistTimer+=dt;
       if(this.persistTimer>=5){this.persistTimer=0;this.save();}
+      if(!this.isTestMode&&this.rainLevel>.45&&(this.time<6.8||this.time>18.2)){
+        this.lightningCooldown-=dt;
+        if(this.lightningCooldown<=0){
+          this.flash=.34;
+          this.lightningCooldown=16+Math.random()*26;
+          this.onLightning?.();
+        }
+      }
     }
+    this.flash=Math.max(0,this.flash-(dt||0)*2.3);
+    const flicker=this.flash>0?this.flash*(1.25+.9*Math.sin(performance.now()*.055)):0;
+    this.lightningLight.intensity=flicker*2.8;
+    if(this.hemi)this.hemi.intensity=this.baseHemiIntensity+flicker*.55;
     // Rain and snow fade in/out over roughly a second instead of popping when
     // the schedule flips the weather.
     this.rainLevel=THREE.MathUtils.damp(this.rainLevel,this.weather==='rain'?1:0,3.6,dt||0);

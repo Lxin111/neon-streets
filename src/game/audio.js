@@ -7,6 +7,9 @@ export class GameAudio {
     this.enabled = localStorage.getItem('ns_music_enabled') !== 'off';
     const savedVolume = Number(localStorage.getItem('ns_master_volume') ?? 72);
     this.volume = Number.isFinite(savedVolume) ? Math.max(0, Math.min(100, savedVolume)) : 72;
+    this.ambience = null;
+    this.ambienceRain = 0;
+    this.ambienceSnow = 0;
   }
 
   unlock() {
@@ -21,6 +24,67 @@ export class GameAudio {
     }
     if (this.ctx.state === 'suspended') this.ctx.resume();
     if (this.enabled) this.startMusic();
+    this.startAmbience();
+    this.applyAmbience();
+  }
+
+  // A seamless noise bed stands in for rain, snow wind and the low city hum.
+  startAmbience() {
+    if (!this.ctx || this.ambience || this.ctx.state !== 'running') return;
+    const ctx = this.ctx;
+    const length = Math.floor(ctx.sampleRate * 2.6);
+    const buffer = ctx.createBuffer(2, length, ctx.sampleRate);
+    for (let channel = 0; channel < 2; channel++) {
+      const data = buffer.getChannelData(channel);
+      let brown = 0;
+      for (let i = 0; i < length; i++) {
+        const white = Math.random() * 2 - 1;
+        brown = brown * .93 + white * .07;
+        data[i] = white * .55 + brown * 2.4;
+      }
+    }
+    const source = ctx.createBufferSource();
+    source.buffer = buffer;
+    source.loop = true;
+    const rainHigh = ctx.createBiquadFilter();
+    rainHigh.type = 'highpass';
+    rainHigh.frequency.value = 520;
+    const rainLow = ctx.createBiquadFilter();
+    rainLow.type = 'lowpass';
+    rainLow.frequency.value = 7600;
+    const rainGain = ctx.createGain();
+    rainGain.gain.value = 0;
+    const windLow = ctx.createBiquadFilter();
+    windLow.type = 'lowpass';
+    windLow.frequency.value = 260;
+    const windGain = ctx.createGain();
+    windGain.gain.value = 0;
+    source.connect(rainHigh);
+    rainHigh.connect(rainLow);
+    rainLow.connect(rainGain);
+    rainGain.connect(this.master);
+    source.connect(windLow);
+    windLow.connect(windGain);
+    windGain.connect(this.master);
+    source.start();
+    this.ambience = { source, rainGain, windGain };
+    this.applyAmbience();
+  }
+
+  setWeatherAmbience(rain = 0, snow = 0) {
+    this.ambienceRain = Math.max(0, Math.min(1, Number(rain) || 0));
+    this.ambienceSnow = Math.max(0, Math.min(1, Number(snow) || 0));
+    this.startAmbience();
+    this.applyAmbience();
+  }
+
+  applyAmbience() {
+    if (!this.ctx || !this.ambience) return;
+    const now = this.ctx.currentTime;
+    const rainTarget = this.ambienceRain * .042 + this.ambienceSnow * .009;
+    const windTarget = .008 + this.ambienceSnow * .03 + this.ambienceRain * .01;
+    this.ambience.rainGain.gain.setTargetAtTime(rainTarget, now, .7);
+    this.ambience.windGain.gain.setTargetAtTime(windTarget, now, .9);
   }
 
   tone(frequency, duration = .16, type = 'sine', volume = .12, endFrequency = frequency, when = 0) {
@@ -93,6 +157,10 @@ export class GameAudio {
     } else if (kind === 'kill') {
       this.tone(660, .12, 'triangle', .065, 990);
       this.tone(990, .2, 'sine', .045, 1320, .08);
+    } else if (kind === 'thunder') {
+      this.noise(.85, .16, 240);
+      this.tone(56, .8, 'sine', .06, 30, .04);
+      this.tone(41, 1.1, 'triangle', .045, 24, .12);
     }
   }
 
