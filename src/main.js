@@ -160,7 +160,7 @@ window.addEventListener('keydown',event=>{if(event.code==='F3'){event.preventDef
 setInterval(()=>{if(perfHudVisible)renderPerfHud();},500);
 if(new URLSearchParams(location.search).get('perf')==='1')togglePerfHud();
 document.querySelector('#settingsBtn').addEventListener('click',()=>{openSystemMenu('settingsOverlay');});
-qualitySetting.addEventListener('change',applyGameSettings);fovSetting.addEventListener('input',applyGameSettings);sensitivitySetting.addEventListener('input',applyGameSettings);volumeSetting.addEventListener('input',()=>{volumeLabel.textContent=game.audio.setVolume(volumeSetting.value)+'%';});
+qualitySetting.addEventListener('change',applyGameSettings);fovSetting.addEventListener('input',applyGameSettings);sensitivitySetting.addEventListener('input',applyGameSettings);volumeSetting.addEventListener('input',()=>{localStorage.setItem('ns_master_volume',String(volumeSetting.value));volumeLabel.textContent=game.audio.setVolume(volumeSetting.value)+'%';});
 const actions={attack:()=>game.attack(),dodge:()=>game.dodge(),block:()=>game.setBlock(true),iaido:()=>game.iaido(),pickup:()=>game.pickupChest(),inventory:()=>game.onStatsToggle?.(),ultimate:()=>game.ultimate(),clear:()=>game.clearScreen()};
 document.querySelectorAll('[data-action]').forEach(btn=>{const a=btn.dataset.action;btn.addEventListener('pointerdown',e=>{e.preventDefault();actions[a]?.();});if(a==='block'){const up=()=>game.setBlock(false);btn.addEventListener('pointerup',up);btn.addEventListener('pointerleave',up);btn.addEventListener('pointercancel',up);}});
 const stick=document.querySelector('#stick'),knob=document.querySelector('#stickKnob');let stickId=null;
