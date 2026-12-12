@@ -43,7 +43,10 @@ function pickMap(files, kind) {
   const resolutionFiltered = has1k
     ? candidates.filter(file => /(^|\/)1k(\/|$)/i.test(file.path))
     : candidates;
-  const preferred = kind === 'normal' || kind === 'metal' ? ['png', 'jpg', 'jpeg'] : ['jpg', 'jpeg', 'png'];
+  // 1K JPG normal maps are roughly six times smaller than their lossless PNG
+  // counterparts (0.3–1.2 MB vs 5.5 MB each). At city scale the JPG artifacts
+  // are invisible, and the smaller set stops the initial load stalling at 3%.
+  const preferred = ['jpg', 'jpeg', 'png'];
   resolutionFiltered.sort((a, b) => {
     const rank = file => {
       const ext = path.extname(new URL(file.url).pathname).slice(1).toLowerCase();

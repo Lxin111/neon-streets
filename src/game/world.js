@@ -21,31 +21,57 @@ const batchesByGroup = new WeakMap();
 let pbrTextureSets = {};
 async function loadPbrTextureSets(onProgress=()=>{}) {
   try {
-    const response = await fetch(`${import.meta.env.BASE_URL}textures/pbr-manifest.json`, { cache: 'force-cache' });
-    if (!response.ok) return;
+    const manifestSignal = typeof AbortSignal !== 'undefined' && AbortSignal.timeout ? AbortSignal.timeout(12000) : undefined;
+    const response = await fetch(`${import.meta.env.BASE_URL}textures/pbr-manifest.json?v=2`, { cache: 'force-cache', signal: manifestSignal });
+    if (!response.ok) { onProgress(5, '扫描材质不可用，使用程序化材质…'); return; }
     const manifest = await response.json();
     const loader = new THREE.TextureLoader();
-    const loadMap = async (filename, color=false) => {
-      if (!filename) return null;
-      const texture = await loader.loadAsync(`${import.meta.env.BASE_URL}textures/${filename}`);
-      texture.colorSpace = color ? THREE.SRGBColorSpace : THREE.NoColorSpace;
-      texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
-      texture.anisotropy = 8;
-      return texture;
-    };
-    const entries = await Promise.all(Object.entries(manifest.materials || {}).map(async ([kind, files]) => {
-      const [diff, normal, rough, height, metal] = await Promise.all([
-        loadMap(files.diff, true), loadMap(files.normal), loadMap(files.rough), loadMap(files.height), loadMap(files.metal)
-      ]);
-      const repeatX=kind==='bark'?1.2:kind==='asphalt'?3.4:2.2,repeatY=kind==='bark'?2.8:2.2;
-      for(const texture of [diff,normal,rough,height,metal])if(texture)texture.repeat.set(repeatX,repeatY);
-      return [kind, { diff, normal, rough, height, metal }];
+    const mapKinds = ['diff', 'normal', 'rough', 'height', 'metal'];
+    const jobs = [];
+    for (const [kind, files] of Object.entries(manifest.materials || {})) {
+      for (const mapKind of mapKinds) if (files[mapKind]) jobs.push({ kind, mapKind, filename: files[mapKind] });
+    }
+    const total = jobs.length;
+    onProgress(3.2, `正在载入扫描材质 0/${total}…`);
+    let done = 0;
+    // Load every map in parallel, but never let one stalled request hold the
+    // whole game hostage: each texture gets a hard timeout and its own progress
+    // tick so the loading bar keeps moving instead of freezing at 3%.
+    const results = await Promise.all(jobs.map(async job => {
+      let timer;
+      try {
+        const texture = await Promise.race([
+          loader.loadAsync(`${import.meta.env.BASE_URL}textures/${job.filename}`),
+          new Promise((_, reject) => { timer = setTimeout(() => reject(new Error('texture timeout: ' + job.filename)), 20000); })
+        ]);
+        texture.colorSpace = job.mapKind === 'diff' ? THREE.SRGBColorSpace : THREE.NoColorSpace;
+        texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
+        texture.anisotropy = 8;
+        return { kind: job.kind, mapKind: job.mapKind, texture };
+      } catch (error) {
+        console.warn('PBR map unavailable, falling back for this map: ' + job.filename, error);
+        return null;
+      } finally {
+        clearTimeout(timer);
+        done++;
+        onProgress(3.2 + (done / Math.max(1, total)) * 1.8, `正在载入扫描材质 ${done}/${total}…`);
+      }
     }));
-    pbrTextureSets = Object.fromEntries(entries.filter(([, maps]) => maps.diff));
+    const sets = {};
+    for (const result of results) {
+      if (!result) continue;
+      (sets[result.kind] ||= {})[result.mapKind] = result.texture;
+    }
+    for (const [kind, maps] of Object.entries(sets)) {
+      const repeatX=kind==='bark'?1.2:kind==='asphalt'?3.4:2.2,repeatY=kind==='bark'?2.8:2.2;
+      for (const texture of Object.values(maps)) texture.repeat.set(repeatX, repeatY);
+    }
+    pbrTextureSets = Object.fromEntries(Object.entries(sets).filter(([, maps]) => maps.diff));
     onProgress(5, '真实扫描 PBR 材质已载入…');
   } catch (error) {
     pbrTextureSets = {};
     console.warn('Poly Haven PBR 材质不可用，使用程序化纹理回退。', error);
+    onProgress(5, '扫描材质不可用，使用程序化材质…');
   }
 }
 
