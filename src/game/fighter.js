@@ -97,6 +97,17 @@ const GANG_LOOKS=[
  {id:'oni',jacket:'#5a523d',cloth:'#3a352a',accent:'#ffb14a',rig:'bandolier',padSide:1,visor:false,beanie:true,pack:false,weapon:'cleaver'},
  {id:'yurei',jacket:'#4b3a55',cloth:'#33283a',accent:'#a06bff',rig:'rig',padSide:-1,visor:true,beanie:false,pack:false,weapon:'pipe'}
 ];
+let gearFabricBumpCache=null;
+function gearFabricBump(){
+ if(gearFabricBumpCache)return gearFabricBumpCache;
+ const canvas=document.createElement('canvas');canvas.width=canvas.height=128;
+ const ctx=canvas.getContext('2d');ctx.fillStyle='#808080';ctx.fillRect(0,0,128,128);
+ let seed=1337;const rand=()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296;};
+ for(let i=0;i<9000;i++){const v=96+Math.floor(rand()*64);ctx.fillStyle='rgb('+v+','+v+','+v+')';ctx.fillRect(rand()*128,rand()*128,1,1);}
+ ctx.strokeStyle='#9a9a9a';ctx.globalAlpha=.3;for(let y=0;y<128;y+=3){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(128,y);ctx.stroke();}ctx.globalAlpha=1;
+ gearFabricBumpCache=new THREE.CanvasTexture(canvas);gearFabricBumpCache.wrapS=gearFabricBumpCache.wrapT=THREE.RepeatWrapping;gearFabricBumpCache.repeat.set(3,3);gearFabricBumpCache.colorSpace=THREE.NoColorSpace;
+ return gearFabricBumpCache;
+}
 function applyGangWardrobe(visual,look){
  visual.traverse(o=>{
   if(!o.isMesh)return;
@@ -493,31 +504,31 @@ export class FighterGame{
   const walkAction=rig.mixer.clipAction(walkClip);const idleClip=walkClip.clone();idleClip.name='Idle_Pose';const idleAction=rig.mixer.clipAction(idleClip);idleAction.play();idleAction.timeScale=0;idleAction.time=.076+((Number(enemy.seed)||0)%5)*.004;rig.actions={idle:idleAction,'brisk walk':walkAction,run:walkAction};rig.activeAction=idleAction;
  }
  buildScannedGear(enemy,rig,group){
-  const look=rig.look,root=rig.root;
-  const cloth=new THREE.MeshStandardMaterial({color:look.cloth,roughness:.9,metalness:.04});
-  const canvas=new THREE.MeshStandardMaterial({color:'#4b4a3f',roughness:.94,metalness:.02});
-  const leather=new THREE.MeshStandardMaterial({color:'#15171a',roughness:.74,metalness:.08});
+  const look=rig.look,root=rig.root,fabricBump=gearFabricBump();
+  const cloth=new THREE.MeshStandardMaterial({color:look.cloth,roughness:.94,metalness:.03,bumpMap:fabricBump,bumpScale:.014});
+  const canvas=new THREE.MeshStandardMaterial({color:'#4b4a3f',roughness:.96,metalness:.02,bumpMap:fabricBump,bumpScale:.02});
+  const leather=new THREE.MeshStandardMaterial({color:'#15171a',roughness:.78,metalness:.06,bumpMap:fabricBump,bumpScale:.007});
   const metal=new THREE.MeshStandardMaterial({color:'#78848b',roughness:.3,metalness:.85});
   const darkMetal=new THREE.MeshStandardMaterial({color:'#202830',roughness:.36,metalness:.72});
   const accent=new THREE.MeshStandardMaterial({color:look.accent,emissive:look.accent,emissiveIntensity:.9,metalness:.45,roughness:.24});
   const add=(parent,geometry,material)=>{const m=new THREE.Mesh(geometry,material);m.castShadow=true;m.receiveShadow=true;m.userData.scannedGear=true;parent.add(m);return m;};
   const gear={};
   const face=new THREE.Group();root.add(face);gear.face=face;
-  // A knit neck gaiter reads as fabric because it wraps the jaw with a smooth
-  // spherical shell. The old open cylinder looked like a black rectangle taped
-  // over the scan's mouth, which is what made the character feel procedural.
-  const gaiter=add(face,new THREE.SphereGeometry(.126,20,14,0,Math.PI*2,Math.PI*.46,Math.PI*.32),cloth);
-  gaiter.position.y=-.008;gaiter.scale.set(1.03,.94,1.04);
-  const gaiterFold=add(face,new THREE.TorusGeometry(.116,.011,6,22),leather);
-  gaiterFold.rotation.x=Math.PI/2;gaiterFold.position.y=-.058;gaiterFold.scale.set(1.02,1,1.02);
+  // A knit neck gaiter covers only the jaw and mouth. The spherical shell is
+  // cut below the nose and wraps the lower head, so it reads as fabric instead
+  // of a black rectangle taped across the scanned face.
+  const gaiter=add(face,new THREE.SphereGeometry(.128,24,14,0,Math.PI*2,Math.PI*.52,Math.PI*.27),cloth);
+  gaiter.position.y=-.052;gaiter.scale.set(1.02,1,1.04);
+  const gaiterFold=add(face,new THREE.TorusGeometry(.122,.01,6,24),leather);
+  gaiterFold.rotation.x=Math.PI/2;gaiterFold.position.y=-.058;gaiterFold.scale.set(1.01,1,1.03);
   if(look.visor){
    // One continuous curved lens band, no floating box across the bridge.
    const visor=add(face,new THREE.CylinderGeometry(.121,.124,.034,20,1,true,Math.PI-.58,1.16),accent);visor.position.y=.046;
    const brow=add(face,new THREE.TorusGeometry(.121,.007,6,22,1.18),darkMetal);brow.rotation.x=Math.PI/2;brow.rotation.z=Math.PI/2-.59;brow.position.y=.063;
   }
   if(look.beanie){
-   const cap=add(face,new THREE.SphereGeometry(.126,20,12,0,Math.PI*2,0,Math.PI*.55),cloth);cap.position.y=.035;cap.scale.set(1.05,.9,1.04);
-   const brim=add(face,new THREE.TorusGeometry(.116,.019,8,22),leather);brim.rotation.x=Math.PI/2;brim.position.y=.012;brim.scale.set(1.03,1,1.03);
+   const cap=add(face,new THREE.SphereGeometry(.118,20,12,0,Math.PI*2,0,Math.PI*.38),cloth);cap.position.y=.052;cap.scale.set(1.06,.92,1.05);
+   const brim=add(face,new THREE.TorusGeometry(.112,.018,8,22),leather);brim.rotation.x=Math.PI/2;brim.position.y=.082;brim.scale.set(1.04,1,1.04);
   }
   const chest=new THREE.Group();root.add(chest);gear.chest=chest;
   // One broad waist belt; the old pair of thin torus rings read as floating

@@ -499,7 +499,9 @@ function makeVendingMachine(group,x,z,rotY,accent,seed=1){
   add(new THREE.BoxGeometry(.04,1.55,.045),accentMat,[.5,1.05,.365]);
   add(new THREE.BoxGeometry(.18,.28,.03),frame,[.35,.72,.395]);
   add(new THREE.BoxGeometry(.05,.05,.02),accentMat,[.35,.78,.412]);
-  const light=new THREE.PointLight(accent,4.2,5.2,2);light.position.set(0,1.7,.7);g.add(light);
+  // The product panels are emissive and the wet ground gets an additive glow
+  // decal; a real point light here bought almost nothing but doubled the number
+  // of per-fragment light loops across the whole street.
   const decal=new THREE.Mesh(new THREE.PlaneGeometry(2.2,3),new THREE.MeshBasicMaterial({map:wetGlowTexture(accent),transparent:true,opacity:.3,blending:THREE.AdditiveBlending,depthWrite:false,toneMapped:false}));
   decal.rotation.x=-Math.PI/2;decal.position.set(0,.1,1.35);decal.renderOrder=2;g.add(decal);
   return g;
@@ -568,8 +570,9 @@ function addBusShelter(group,x,z){
   // Backlit route poster on the rear glass.
   const poster=new THREE.Mesh(new THREE.PlaneGeometry(1.08,1.68),new THREE.MeshBasicMaterial({map:neonSignTexture('夜行','#ff4f9e'),transparent:true,opacity:.92,toneMapped:false,side:THREE.DoubleSide}));
   poster.rotation.y=-Math.PI/2;poster.position.set(x+1.1,1.32,z-.95);poster.renderOrder=3;group.add(poster);
+  // The warm strip and poster are emissive; the old extra point light only
+  // washed the shelter interior and pushed the forward-renderer light count up.
   box(1.2,1.82,.06,frame,x+1.16,1.32,z-.95,group);
-  const spill=new THREE.PointLight('#ff74b8',6,4.5,2);spill.position.set(x+.7,1.3,z-.95);group.add(spill);
   return {type:'box',minX:x-1.45,maxX:x+1.3,minZ:z-2.1,maxZ:z+2.1};
 }
 // Concrete planter boxes with low shrubs: cheap, but they add a green, living
