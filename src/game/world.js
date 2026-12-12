@@ -799,9 +799,14 @@ export async function createWorld(onProgress = () => {}) {
   const qualityPixelBudget = quality => quality === 'performance' ? 1.3e6 : quality === 'balanced' ? 2.1e6 : 3e6;
   const qualityPixelCap = quality => quality === 'performance' ? 1 : quality === 'balanced' ? 1.08 : 1.25;
   let qualityName = 'high';
+  let resolutionMode = ['auto','1080p','1440p','2160p'].includes(localStorage.getItem('ns_resolution')) ? localStorage.getItem('ns_resolution') : 'auto';
   let performanceScale = 1;
   const resolvePixelRatio = quality => {
     if (softwareRenderer) return Math.min(devicePixelRatio, .8);
+    if (resolutionMode !== 'auto') {
+      const targetHeight = resolutionMode === '2160p' ? 2160 : resolutionMode === '1440p' ? 1440 : 1080;
+      return THREE.MathUtils.clamp((targetHeight / Math.max(1, innerHeight)) * performanceScale, .55, 4.5);
+    }
     const budget = qualityPixelBudget(quality) * performanceScale * performanceScale;
     const budgetRatio = Math.sqrt(budget / Math.max(1, innerWidth * innerHeight));
     return Math.max(.55, Math.min(devicePixelRatio, budgetRatio, qualityPixelCap(quality)));
@@ -1091,9 +1096,6 @@ export async function createWorld(onProgress = () => {}) {
     renderer.setPixelRatio(ratio);
     renderer.setSize(innerWidth, innerHeight);
     if (composer) {
-      // EffectComposer caches its own pixel ratio. Without this the renderer
-      // could drop to 0.85× while the HDR/bloom chain kept rendering at 1.5×,
-      // which is why the old performance preset did not actually recover fps.
       composer.setPixelRatio(ratio);
       composer.setSize(innerWidth, innerHeight);
     }
@@ -1101,12 +1103,21 @@ export async function createWorld(onProgress = () => {}) {
     renderer.shadowMap.enabled = shadows;
     environment.allowShadows = shadows;
     environment.sun.shadow.autoUpdate = shadows && environment.daylight > .18;
-    environment.sun.shadow.mapSize.set(qualityName === 'high' ? 2048 : 1024, qualityName === 'high' ? 2048 : 1024);
-    if (environment.sun.shadow.map) { environment.sun.shadow.map.dispose(); environment.sun.shadow.map = null; }
+    const shadowSize = qualityName === 'high' ? 2048 : 1024;
+    if (environment.sun.shadow.mapSize.x !== shadowSize || environment.sun.shadow.mapSize.y !== shadowSize) {
+      environment.sun.shadow.mapSize.set(shadowSize, shadowSize);
+      if (environment.sun.shadow.map) { environment.sun.shadow.map.dispose(); environment.sun.shadow.map = null; }
+    }
     environment.sun.shadow.needsUpdate = true;
     bloomPass.enabled = !softwareRenderer && qualityName !== 'performance';
     renderer.shadowMap.needsUpdate = true;
-    return { quality: qualityName, pixelRatio: ratio, shadows, bloom: bloomPass.enabled };
+    return { quality: qualityName, resolution: resolutionMode, pixelRatio: ratio, shadows, bloom: bloomPass.enabled };
+  };
+  const setResolution = mode => {
+    resolutionMode = ['auto','1080p','1440p','2160p'].includes(mode) ? mode : 'auto';
+    localStorage.setItem('ns_resolution', resolutionMode);
+    applyQuality(qualityName);
+    return { resolution: resolutionMode, pixelRatio: renderer.getPixelRatio(), width: renderer.domElement.width, height: renderer.domElement.height };
   };
   const setPerformanceScale = scale => {
     const next = THREE.MathUtils.clamp(Number(scale) || 1, .6, 1);
@@ -1131,6 +1142,7 @@ export async function createWorld(onProgress = () => {}) {
     });
     return {
       quality: qualityName,
+      resolution: resolutionMode,
       pixelRatio: renderer.getPixelRatio(),
       performanceScale,
       buffer: { width: renderer.domElement.width, height: renderer.domElement.height },
@@ -1151,7 +1163,7 @@ export async function createWorld(onProgress = () => {}) {
   applyQuality(localStorage.getItem('ns_quality') || 'high');
   return {
     scene, camera, renderer, composer, city, buildingColliders, environment, pbrTextureKinds:Object.keys(pbrTextureSets),
-    applyQuality, setPerformanceScale, getRenderStats,
+    applyQuality, setResolution, setPerformanceScale, getRenderStats,
     update(dt) {
       const t=performance.now()*.001,span=150;
       for(const item of traffic){
@@ -1167,6 +1179,6 @@ export async function createWorld(onProgress = () => {}) {
       camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
       applyQuality(qualityName);
     },
-    applyQuality, setPerformanceScale, getRenderStats
+    applyQuality, setResolution, setPerformanceScale, getRenderStats
   };
 }
