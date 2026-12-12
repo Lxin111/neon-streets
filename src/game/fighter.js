@@ -277,27 +277,53 @@ function makeHulkBoss(scene){
  // Cybernetic brute rig: matte chest armor, shoulder caps, reactor and exposed
  // cabling replace the bare "green monster" read with a street cyberpsycho.
  for(const side of [-1,1]){
-  // Layered pauldron: padded under-cap, gunmetal dome, raised crown plate,
-  // riveted rim and stepped lames. Two metal tones plus a red vent break up
-  // the silhouette so it no longer reads as a smooth black ball.
+  // Low-profile articulated shoulder shell. A beveled, angular plate follows
+  // the deltoid line; its silhouette stays close to the arm instead of forming
+  // the oversized saucer dome used by the previous version.
   const shoulder=new THREE.Group();
-  shoulder.position.set(side*.8,1.97,-.01);
-  shoulder.rotation.z=-side*.34;
+  shoulder.position.set(side*.76,1.96,-.015);
+  shoulder.rotation.z=-side*.2;
   root.add(shoulder);
-  const under=new THREE.Mesh(new THREE.SphereGeometry(.335,20,14,0,Math.PI*2,Math.PI*.12,Math.PI*.52),armorDark);
-  under.scale.set(1.0,.9,1.0);under.castShadow=true;shoulder.add(under);
-  const cap=new THREE.Mesh(new THREE.SphereGeometry(.37,26,18,0,Math.PI*2,0,Math.PI*.56),armor);
-  cap.scale.set(1.03,.9,.98);cap.castShadow=true;shoulder.add(cap);
-  const crown=new THREE.Mesh(new THREE.SphereGeometry(.325,22,14,0,Math.PI*2,0,Math.PI*.4),armorLight);
-  crown.position.set(0,.075,.015);crown.scale.set(1.07,.68,1.0);crown.rotation.x=.05;crown.castShadow=true;shoulder.add(crown);
-  const rim=new THREE.Mesh(new THREE.TorusGeometry(.348,.026,8,30),armorEdge);
-  rim.rotation.x=Math.PI/2;rim.position.y=-.15;rim.scale.z=.94;shoulder.add(rim);
-  for(let r=0;r<5;r++){const a=Math.PI*(.2+r*.15);const rivet=new THREE.Mesh(new THREE.SphereGeometry(.021,8,6),armorEdge);rivet.position.set(Math.cos(a)*.33,-.155,-Math.sin(a)*.315);shoulder.add(rivet);}
-  const ventFrame=new THREE.Mesh(new THREE.BoxGeometry(.2,.05,.025),armorDark);ventFrame.position.set(0,-.035,-.36);shoulder.add(ventFrame);
-  for(let v=-1;v<=1;v++){const slit=new THREE.Mesh(new THREE.BoxGeometry(.05,.016,.012),eye);slit.position.set(v*.062,-.035,-.374);shoulder.add(slit);}
-  const lame1=new THREE.Mesh(new THREE.BoxGeometry(.36,.065,.4),armorLight);lame1.rotation.x=.05;lame1.position.set(side*.02,-.225,.005);shoulder.add(lame1);
-  const lame2=new THREE.Mesh(new THREE.BoxGeometry(.29,.05,.34),armor);lame2.rotation.x=.05;lame2.position.set(side*.05,-.3,.01);shoulder.add(lame2);
-  const fin=new THREE.Mesh(new THREE.ConeGeometry(.05,.26,6),armorEdge);fin.position.set(0,.23,.17);fin.rotation.x=.95;shoulder.add(fin);
+  const under=new THREE.Mesh(new THREE.SphereGeometry(.235,20,14),armorDark);
+  under.scale.set(1.05,.72,.82);under.castShadow=true;shoulder.add(under);
+  const plateShape=new THREE.Shape();
+  plateShape.moveTo(-.30,.015);plateShape.quadraticCurveTo(-.27,.18,-.12,.215);
+  plateShape.lineTo(.17,.19);plateShape.quadraticCurveTo(.31,.15,.34,.035);
+  plateShape.lineTo(.25,-.115);plateShape.quadraticCurveTo(.04,-.19,-.19,-.13);
+  plateShape.quadraticCurveTo(-.29,-.09,-.30,.015);
+  const plateGeo=new THREE.ExtrudeGeometry(plateShape,{depth:.105,bevelEnabled:true,bevelSegments:3,steps:1,bevelSize:.025,bevelThickness:.025,curveSegments:8});
+  plateGeo.translate(0,0,-.15);
+  const shellPlate=new THREE.Mesh(plateGeo,armor);shellPlate.castShadow=true;shellPlate.receiveShadow=true;shoulder.add(shellPlate);
+  const insetShape=new THREE.Shape();
+  insetShape.moveTo(-.205,.025);insetShape.lineTo(-.12,.135);insetShape.lineTo(.13,.135);
+  insetShape.lineTo(.245,.035);insetShape.lineTo(.16,-.075);insetShape.lineTo(-.13,-.075);insetShape.closePath();
+  const insetGeo=new THREE.ExtrudeGeometry(insetShape,{depth:.018,bevelEnabled:true,bevelSegments:2,bevelSize:.009,bevelThickness:.008});
+  insetGeo.translate(0,0,-.184);
+  const inset=new THREE.Mesh(insetGeo,armorLight);inset.castShadow=true;shoulder.add(inset);
+  const ridgeCurve=new THREE.CatmullRomCurve3([
+   new THREE.Vector3(-.22,.11,-.205),new THREE.Vector3(-.11,.19,-.205),
+   new THREE.Vector3(.10,.18,-.205),new THREE.Vector3(.25,.08,-.205)
+  ]);
+  shoulder.add(new THREE.Mesh(new THREE.TubeGeometry(ridgeCurve,20,.012,7,false),armorEdge));
+  const lowerSeam=new THREE.CatmullRomCurve3([
+   new THREE.Vector3(-.2,-.09,-.194),new THREE.Vector3(0,-.14,-.194),
+   new THREE.Vector3(.2,-.08,-.194)
+  ]);
+  shoulder.add(new THREE.Mesh(new THREE.TubeGeometry(lowerSeam,16,.009,6,false),armorDark));
+  for(const [bx,by] of [[-.22,.035],[.22,.035],[-.12,-.105],[.12,-.105]]){
+   const bolt=new THREE.Mesh(new THREE.CylinderGeometry(.018,.018,.012,10),armorEdge);
+   bolt.rotation.x=Math.PI/2;bolt.position.set(bx,by,-.205);shoulder.add(bolt);
+  }
+  const ventFrame=new THREE.Mesh(new THREE.BoxGeometry(.16,.042,.018),armorDark);
+  ventFrame.position.set(0,-.025,-.205);shoulder.add(ventFrame);
+  for(let v=-1;v<=1;v++){
+   const slit=new THREE.Mesh(new THREE.BoxGeometry(.032,.009,.012),eye);
+   slit.position.set(v*.045,-.025,-.22);shoulder.add(slit);
+  }
+  const joint=new THREE.Mesh(new THREE.CylinderGeometry(.105,.12,.16,14),armorDark);
+  joint.rotation.z=Math.PI/2;joint.position.set(side*.27,-.17,.005);shoulder.add(joint);
+  const fin=new THREE.Mesh(new THREE.BoxGeometry(.12,.045,.22),armorEdge);
+  fin.position.set(0,.205,.035);fin.rotation.z=-side*.12;shoulder.add(fin);
   const armGuard=new THREE.Mesh(new THREE.BoxGeometry(.075,.26,.29),armor);armGuard.rotation.z=-side*.16;add(armGuard,root,[side*1.02,1.69,0]);
   const tubeCurve=new THREE.CatmullRomCurve3([new THREE.Vector3(side*.24,2.06,-.14),new THREE.Vector3(side*.38,1.93,-.24),new THREE.Vector3(side*.34,1.68,-.33)]);
   add(new THREE.Mesh(new THREE.TubeGeometry(tubeCurve,12,.032,6,false),cable),root,[0,0,0]);
@@ -520,13 +546,62 @@ export class FighterGame{
   const add=(parent,geometry,material)=>{const m=new THREE.Mesh(geometry,material);m.castShadow=true;m.receiveShadow=true;m.userData.scannedGear=true;parent.add(m);return m;};
   const gear={};
   const face=new THREE.Group();root.add(face);gear.face=face;
-  // A knit neck gaiter covers only the jaw and mouth. The spherical shell is
-  // cut below the nose and wraps the lower head, so it reads as fabric instead
-  // of a black rectangle taped across the scanned face.
-  const gaiter=add(face,new THREE.SphereGeometry(.128,24,14,0,Math.PI*2,Math.PI*.52,Math.PI*.27),cloth);
-  gaiter.position.y=-.052;gaiter.scale.set(1.02,1,1.04);
-  const gaiterFold=add(face,new THREE.TorusGeometry(.122,.01,6,24),leather);
-  gaiterFold.rotation.x=Math.PI/2;gaiterFold.position.y=-.058;gaiterFold.scale.set(1.01,1,1.03);
+  // Tailored lower-face respirator: a curved, jaw-following cloth panel with
+  // shaped cheek wings, a raised nose bridge, stitched perimeter and fabric folds.
+  const maskGeo=new THREE.BufferGeometry(),maskVerts=[],maskIndices=[];
+  const maskCols=28,maskRows=14;
+  for(let iy=0;iy<=maskRows;iy++){
+   const v=iy/maskRows,y=-.145+v*.178;
+   const width=.066+.055*Math.sin(Math.PI*v*.82);
+   for(let ix=0;ix<=maskCols;ix++){
+    const u=ix/maskCols*2-1,x=u*width;
+    const cheek=Math.max(0,1-u*u);
+    const z=-.105-.062*cheek+.012*Math.sin(v*Math.PI);
+    maskVerts.push(x,y,z);
+   }
+  }
+  for(let iy=0;iy<maskRows;iy++)for(let ix=0;ix<maskCols;ix++){
+   const a=iy*(maskCols+1)+ix,b=a+maskCols+1;
+   maskIndices.push(a,b,a+1,b,b+1,a+1);
+  }
+  maskGeo.setAttribute('position',new THREE.Float32BufferAttribute(maskVerts,3));
+  maskGeo.setIndex(maskIndices);maskGeo.computeVertexNormals();
+  const maskCloth=new THREE.MeshStandardMaterial({color:look.cloth,roughness:.98,metalness:0,bumpMap:fabricBump,bumpScale:.018,side:THREE.DoubleSide});
+  const gaiter=add(face,maskGeo,maskCloth);gaiter.name='tailored-cloth-face-mask';
+  // Fold channels follow the fabric tension from nose to jaw.
+  for(const side of [-1,1]){
+   const foldCurve=new THREE.CatmullRomCurve3([
+    new THREE.Vector3(side*.018,-.018,-.171),
+    new THREE.Vector3(side*.045,-.055,-.166),
+    new THREE.Vector3(side*.065,-.095,-.151),
+    new THREE.Vector3(side*.052,-.132,-.142)
+   ]);
+   add(face,new THREE.Mesh(new THREE.TubeGeometry(foldCurve,12,.0022,5,false),canvas));
+   const cheekStrap=new THREE.CatmullRomCurve3([
+    new THREE.Vector3(side*.105,-.025,-.105),
+    new THREE.Vector3(side*.135,-.015,-.065),
+    new THREE.Vector3(side*.145,.005,-.015),
+    new THREE.Vector3(side*.13,.018,.025)
+   ]);
+   add(face,new THREE.Mesh(new THREE.TubeGeometry(cheekStrap,16,.009,7,false),leather));
+   const stitchCurve=new THREE.CatmullRomCurve3([
+    new THREE.Vector3(side*.065,-.14,-.145),
+    new THREE.Vector3(side*.105,-.112,-.132),
+    new THREE.Vector3(side*.12,-.065,-.115),
+    new THREE.Vector3(side*.11,-.018,-.11)
+   ]);
+   add(face,new THREE.Mesh(new THREE.TubeGeometry(stitchCurve,16,.0028,5,false),metal));
+  }
+  const noseSeam=new THREE.CatmullRomCurve3([
+   new THREE.Vector3(-.045,.016,-.155),new THREE.Vector3(0,.025,-.171),
+   new THREE.Vector3(.045,.016,-.155)
+  ]);
+  add(face,new THREE.Mesh(new THREE.TubeGeometry(noseSeam,12,.0035,6,false),metal));
+  const lowerHem=new THREE.CatmullRomCurve3([
+   new THREE.Vector3(-.066,-.137,-.142),new THREE.Vector3(0,-.15,-.168),
+   new THREE.Vector3(.066,-.137,-.142)
+  ]);
+  add(face,new THREE.Mesh(new THREE.TubeGeometry(lowerHem,18,.0045,6,false),leather));
   if(look.visor){
    // One continuous curved lens band, no floating box across the bridge.
    const visor=add(face,new THREE.CylinderGeometry(.121,.124,.034,20,1,true,Math.PI-.58,1.16),accent);visor.position.y=.046;
