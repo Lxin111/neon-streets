@@ -1568,6 +1568,24 @@ export class FighterGame{
   ][type]||{armor:'#4a344f',trim:'#d8a5ff',glow:'#7130a8',metal:.86,rough:.31};
   const armor=new THREE.MeshStandardMaterial({color:palette.armor,metalness:palette.metal,roughness:palette.rough,bumpMap:metalGrain,bumpScale:.006,roughnessMap:metalGrain});
   const trim=new THREE.MeshStandardMaterial({color:palette.trim,metalness:.94,roughness:Math.max(.18,palette.rough-.06),bumpMap:metalGrain,bumpScale:.0035,roughnessMap:metalGrain,emissive:palette.glow,emissiveIntensity:.42});
+  // Subtle grazing-angle alloy reflections make bevels and plate boundaries
+  // readable in dark scenes without turning the armor into a neon outline.
+  const edgeColor=new THREE.Color(palette.glow);
+  const addBossEdgeResponse=(material,layer)=>{
+   material.onBeforeCompile=shader=>{
+    shader.uniforms.nsBossEdgeColor={value:edgeColor};
+    shader.fragmentShader='uniform vec3 nsBossEdgeColor;\\n'+shader.fragmentShader;
+    shader.fragmentShader=shader.fragmentShader.replace('#include <emissivemap_fragment>',`#include <emissivemap_fragment>
+     float nsBossGrazing=1.0-abs(dot(normalize(vViewPosition),normalize(normal)));
+     float nsBossEdge=smoothstep(.2,.82,nsBossGrazing);
+     totalEmissiveRadiance+=nsBossEdgeColor*(nsBossEdge*${layer});
+    `);
+   };
+   material.customProgramCacheKey=()=> 'ns-boss-edge-'+type+'-'+layer;
+   material.needsUpdate=true;
+  };
+  addBossEdgeResponse(armor,.095);
+  addBossEdgeResponse(trim,.16);
   for(const side of [-1,1]){
    const pauldron=new THREE.Mesh(new THREE.SphereGeometry(.25,24,18),armor);pauldron.position.set(side*.43,1.62,-.04);pauldron.scale.set(1.3,.8,1.15);pauldron.castShadow=true;root.add(pauldron);
    const trimRing=new THREE.Mesh(new THREE.TorusGeometry(.2,.025,8,28),trim);trimRing.position.set(side*.43,1.61,-.17);trimRing.rotation.y=Math.PI/2;root.add(trimRing);
