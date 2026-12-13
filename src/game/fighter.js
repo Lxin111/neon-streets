@@ -532,6 +532,28 @@ function makeOtherBoss(scene,type){
   part(new THREE.ConeGeometry(.16,.62,8),trim,[side*.12,-1.18,-.05],[1,1,1],[0,0,Math.PI],g);
   part(new THREE.TorusGeometry(.2,.045,8,20),glow,[side*.12,-.7,-.25],[1,1,1],[Math.PI/2,0,0],g);
  }
+ if(type===1){
+  // Paired crescent daggers are parented to the wrists, so they follow the queen's attacks.
+  for(const [group,side] of [[armL,-1],[armR,1]]){
+   const bladeRig=new THREE.Group();bladeRig.position.set(side*.18,-1.18,-.12);bladeRig.rotation.z=-side*.24;group.add(bladeRig);
+   const bladeShape=new THREE.Shape();bladeShape.moveTo(-.055,-.08);bladeShape.lineTo(.055,-.08);bladeShape.lineTo(.075,.28);bladeShape.quadraticCurveTo(.22,.58,.13,.84);bladeShape.quadraticCurveTo(.03,.65,-.09,.46);bladeShape.closePath();
+   const bladeGeo=new THREE.ExtrudeGeometry(bladeShape,{depth:.065,bevelEnabled:true,bevelSegments:3,bevelSize:.018,bevelThickness:.016,steps:1});bladeGeo.translate(0,0,-.0325);
+   part(bladeGeo,glow,[0,0,0],null,null,bladeRig);
+   part(new THREE.BoxGeometry(.29,.07,.12),trim,[0,-.02,0],null,null,bladeRig);
+   part(new THREE.CylinderGeometry(.045,.05,.23,10),dark,[0,-.2,0],null,null,bladeRig);
+   part(new THREE.TorusGeometry(.05,.012,6,14),glow,[0,-.26,0],null,null,bladeRig);
+  }
+ }
+ if(type===2){
+  // Asymmetric segmented tail and dorsal barbs extend the mutant silhouette.
+  const tail=new THREE.Group();tail.position.set(0,1.02,.54);root.add(tail);
+  const points=[new THREE.Vector3(0,0,0),new THREE.Vector3(.04,-.12,.42),new THREE.Vector3(.18,-.18,.92),new THREE.Vector3(.12,.02,1.38),new THREE.Vector3(-.16,.18,1.8)];
+  const curve=new THREE.CatmullRomCurve3(points);
+  const tailMesh=new THREE.Mesh(new THREE.TubeGeometry(curve,36,.16,12,false),base);tailMesh.castShadow=true;tail.add(tailMesh);
+  for(let i=0;i<5;i++){const p=curve.getPoint(.2+i*.145),tangent=curve.getTangent(.2+i*.145);const spike=part(new THREE.ConeGeometry(.095,.42,7),trim,p.toArray(),null,null,[0,0,0],tail);spike.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),tangent.clone().add(new THREE.Vector3(.1,.35,.1)).normalize());}
+  const stinger=part(new THREE.ConeGeometry(.18,.58,8),glow,points[4].toArray(),null,null,[0,0,0],tail);
+  stinger.rotation.x=Math.PI/2;root.userData.mutantTail=tail;
+ }
  // Waist, layered skirt/armor and segmented legs.
  plate(1.04,.34,.72,dark,[0,.88,0]);
  for(const side of [-1,1]){
@@ -1453,6 +1475,8 @@ initMinimap(){
   rig.anim=(rig.anim||0)+dt*(dist>stop?5.2:2.2);const stride=Math.sin(rig.anim)*.32;if(rig.legL)rig.legL.rotation.x=stride;if(rig.legR)rig.legR.rotation.x=-stride;
   if(rig.armL)rig.armL.rotation.x=THREE.MathUtils.damp(rig.armL.rotation.x,Math.sin(phase*1.6)*.08,4,dt);if(rig.armR){rig.armR.rotation.x=THREE.MathUtils.damp(rig.armR.rotation.x,Math.sin(phase*1.6+1)*.08,4,dt);rig.armR.rotation.z=THREE.MathUtils.damp(rig.armR.rotation.z,0,4,dt);}
   if(e.spider&&rig.legs)for(const leg of rig.legs){const a=leg.userData.phase||0;leg.rotation.z=Math.sin(phase*4+a)*.13;leg.rotation.x=Math.cos(phase*4+a)*.08;}
+  if(e.bossType===1){const sweep=Math.sin(phase*2.4)*.12;if(rig.armL)rig.armL.rotation.z=THREE.MathUtils.damp(rig.armL.rotation.z,-.18+sweep,3,dt);if(rig.armR)rig.armR.rotation.z=THREE.MathUtils.damp(rig.armR.rotation.z,.18-sweep,3,dt);}
+  if(e.bossType===2&&root.userData.mutantTail){const tail=root.userData.mutantTail;tail.rotation.x=THREE.MathUtils.damp(tail.rotation.x,Math.sin(phase*2.1)*.12,3,dt);tail.rotation.y=THREE.MathUtils.damp(tail.rotation.y,Math.sin(phase*1.4)*.16,3,dt);}
   e.weakpointOpen=false;const cadence=e.enraged?.72:1;
   if(e.bossType===0){
    if(e.stompTime>0){e.stompTime=Math.max(0,e.stompTime-dt);const elapsed=1.22-e.stompTime,lift=elapsed<.48?THREE.MathUtils.smoothstep(elapsed,0,.48):elapsed<.72?1-THREE.MathUtils.smoothstep(elapsed,.48,.72):0,leg=rig.legR||rig.legL,other=rig.legL;e.weakpointOpen=elapsed<.7;if(leg)leg.rotation.x=-1.05*lift;if(other&&other!==leg)other.rotation.x=.18*lift;if(elapsed>=.7&&!e.stompHit){e.stompHit=true;this.hulkStomp(e);}if(e.stompTime===0){if(leg)leg.rotation.x=0;if(other&&other!==leg)other.rotation.x=0;}}
