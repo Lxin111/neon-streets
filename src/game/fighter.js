@@ -996,7 +996,7 @@ export class FighterGame{
   // Light the cyberpsycho like a person: neutral cold key on the face and
   // chest, themed neon rim from behind. The old saturated red key washed all
   // skin and armor into one plastic red mass.
-  const rimColors=['#ff2f4a','#65e7ff','#cfff55','#ff9a3d','#ff3c76','#8ce9ff'],rimColor=rimColors[type]||'#b26bff';
+  const rimColors=['#ff2f4a','#ef3853','#ff405b','#ff9a3d','#b36bff','#8ce9ff'],rimColor=rimColors[type]||'#b26bff';
   const key=new THREE.PointLight('#e4efff',type===0?30:26,20,2);key.position.set(-1.8,3.1,-2.1);root.add(key);
   const fill=new THREE.PointLight('#9fc6ff',type===0?13:10,13,2);fill.position.set(1.9,1.9,-1.2);root.add(fill);
   const rim=new THREE.PointLight(rimColor,type===0?34:26,15,2);rim.position.set(1.6,3.2,2.2);root.add(rim);
