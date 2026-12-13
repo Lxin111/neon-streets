@@ -1656,6 +1656,34 @@ export class FighterGame{
     root.add(fastener);
    }
   }
+  // Precision-machined chest assembly: floating armor scales, recessed
+  // gasket seams, micro fasteners and cooling slots add close-up silhouette detail.
+  const chestGasket=bossMesh(new THREE.BoxGeometry(.54,.34,.045),gasket);
+  chestGasket.position.set(0,1.55,-.292);root.add(chestGasket);
+  const upperBreast=bossMesh(new THREE.CapsuleGeometry(.19,.25,5,16),secondary);
+  upperBreast.position.set(0,1.57,-.333);upperBreast.rotation.z=Math.PI/2;
+  upperBreast.scale.set(1.22,.76,.34);upperBreast.castShadow=true;root.add(upperBreast);
+  const lowerGasket=bossMesh(new THREE.BoxGeometry(.39,.25,.04),gasket);
+  lowerGasket.position.set(0,1.16,-.286);root.add(lowerGasket);
+  const abdominalPlate=bossMesh(new THREE.CapsuleGeometry(.12,.18,4,12),armor);
+  abdominalPlate.position.set(0,1.16,-.324);abdominalPlate.rotation.z=Math.PI/2;
+  abdominalPlate.scale.set(1.45,.78,.32);root.add(abdominalPlate);
+  for(let slot=0;slot<4;slot++){
+   const vent=bossMesh(new THREE.BoxGeometry(.19,.014,.012),microTrim);
+   vent.position.set(0,1.04+slot*.065,-.351);root.add(vent);
+  }
+  const collar=bossMesh(new THREE.TorusGeometry(.245,.026,8,32,Math.PI),secondary);
+  collar.position.set(0,1.73,-.19);collar.rotation.z=Math.PI;root.add(collar);
+  for(const side of [-1,1]){
+   const ribGasket=bossMesh(new THREE.BoxGeometry(.12,.38,.045),gasket);
+   ribGasket.position.set(side*.31,1.35,-.272);ribGasket.rotation.z=side*-.16;root.add(ribGasket);
+   for(let bolt=0;bolt<3;bolt++){
+    const fastener=bossMesh(new THREE.CylinderGeometry(.018,.018,.012,12),microTrim);
+    fastener.rotation.x=Math.PI/2;fastener.position.set(side*(.27+bolt*.035),1.48-bolt*.12,-.337);root.add(fastener);
+   }
+   const sideScale=bossMesh(new THREE.BoxGeometry(.105,.23,.055),secondary);
+   sideScale.position.set(side*.35,1.2,-.31);sideScale.rotation.z=side*.22;root.add(sideScale);
+  }
   if(type===2){
    const chest=bossMesh(new THREE.BoxGeometry(.58,.62,.13),armor);chest.position.set(0,1.48,-.2);chest.rotation.x=-.08;chest.castShadow=true;root.add(chest);
    for(let row=0;row<3;row++)for(const side of [-1,1]){const scale=bossMesh(new THREE.SphereGeometry(.14,16,12),trim);scale.scale.set(1.25,.58,.32);scale.position.set(side*(.19+row*.025),1.32-row*.17,-.29);scale.rotation.z=side*.12;root.add(scale);}
