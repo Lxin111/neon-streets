@@ -1348,9 +1348,27 @@ export class FighterGame{
         for(let i=0;i<size;i++)track.values[i]=track.values[size+i];
        }
       }
+      // Pick the calmest moment in the captured walk cycle for a natural
+      // frozen idle pose. Sampling every track avoids freezing mid-stride.
+      const duration=walkClip.duration,step=Math.min(.035,duration/48);
+      const sampled=walkClip.tracks.map(track=>({track,interpolant:track.createInterpolant()}));
+      let idleTime=Math.min(.08,duration*.12),lowestMotion=Infinity;
+      for(let frame=2;frame<46;frame++){
+       const t=duration*frame/48,after=Math.min(duration,t+step);
+       let motion=0;
+       for(const item of sampled){
+        const a=item.interpolant.evaluate(t),b=item.interpolant.evaluate(after);
+        for(let k=0;k<a.length;k++){const delta=b[k]-a[k];motion+=delta*delta;}
+       }
+       if(motion<lowestMotion){lowestMotion=motion;idleTime=t;}
+      }
+      const idleTracks=sampled.map(({track,interpolant})=>{
+       const pose=Array.from(interpolant.evaluate(idleTime));
+       return new track.constructor(track.name,new Float32Array([0]),new Float32Array(pose),track.getInterpolation());
+      });
       this.realisticWalkClip=walkClip;
-      this.realisticIdleClip=walkClip.clone();
-      this.realisticIdleClip.name='Renderpeople_Idle';
+      this.realisticIdleClip=new THREE.AnimationClip('Renderpeople_Idle',.01,idleTracks);
+      this.realisticIdlePoseTime=idleTime;
      }else{
       this.realisticWalkClip=null;this.realisticIdleClip=null;
       console.warn('真人扫描模型没有可用动画片段，将使用程序化姿态。');
@@ -1453,7 +1471,7 @@ export class FighterGame{
    const walkAction=rig.mixer.clipAction(this.realisticWalkClip);
    const idleAction=rig.mixer.clipAction(this.realisticIdleClip);
    idleAction.play();idleAction.timeScale=0;
-   idleAction.time=Math.min(.08,Math.max(0,this.realisticIdleClip.duration*.12));
+   idleAction.time=0;
    rig.mixer.update(0);
    rig.actions={idle:idleAction,'brisk walk':walkAction,run:walkAction};
    rig.activeAction=idleAction;
@@ -2529,7 +2547,7 @@ initMinimap(){
     }
     if(next&&next===rig.actions?.idle){
      next.paused=false;next.timeScale=0;
-     next.time=.078+Math.sin(phase*1.25)*.004;
+     next.time=0;
     }else if(next){next.paused=false;next.timeScale=desired==='run'?1.38:1;}
     rig.mixer.update(dt);
     rig.mixer.update(0);
