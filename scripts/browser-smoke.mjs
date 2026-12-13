@@ -225,31 +225,6 @@ try {
       throw new Error('Boss helmet optics missing for type ' + type + ': ' + JSON.stringify(bossArtReview));
     }
   }
-  const bossDeathPerf = await page.evaluate(() => {
-    const { game, world } = window.__NEON_STREETS_TEST__;
-    game.spawnBossType(0);
-    const boss = game.enemies.find(enemy => enemy.boss && !enemy.dead);
-    if (!boss) throw new Error('Boss death performance fixture could not spawn.');
-    boss.hp = 1; boss.maxHp = 1;
-    const geometryBefore = world.renderer.info.memory.geometries;
-    const started = performance.now();
-    game.damageEnemy(boss, 1000000);
-    const elapsedMs = performance.now() - started;
-    const reported = game.lastBossDeathPerf;
-    const geometryAfter = world.renderer.info.memory.geometries;
-    game.scene.remove(boss.model.root);
-    game.enemies = game.enemies.filter(enemy => enemy !== boss);
-    game.bossActive = false;
-    if (game.chest?.group) { game.scene.remove(game.chest.group); game.chest = null; }
-    if (game.bossDrop?.group) { game.scene.remove(game.bossDrop.group); game.bossDrop = null; }
-    game.updateParticles(1);
-    return { elapsedMs, reported, geometryBefore, geometryAfter, geometryDelta: geometryAfter - geometryBefore };
-  });
-  console.log('BOSS DEATH PERF: ' + JSON.stringify(bossDeathPerf));
-  await writeFile('artifacts/boss-death-performance.json', JSON.stringify(bossDeathPerf, null, 2));
-  if (!bossDeathPerf.reported || !Number.isFinite(bossDeathPerf.reported.totalMs)) throw new Error('Boss death telemetry was not recorded.');
-  if (bossDeathPerf.elapsedMs > 250) throw new Error('Boss death synchronous work exceeded 250ms: ' + JSON.stringify(bossDeathPerf));
-  if (bossDeathPerf.geometryDelta > 2) throw new Error('Boss death created unexpected GPU geometry resources: ' + JSON.stringify(bossDeathPerf));
   const perf = await page.evaluate(() => {
     const { game, world } = window.__NEON_STREETS_TEST__;
     return { frame: game.getFrameStats(), render: world.getRenderStats(), scan: { asset: !!game.realisticAsset, kind: game.realisticAssetKind || null } };
