@@ -27,7 +27,7 @@ jobs:
         run: |
           npm install --no-save playwright --no-audit --no-fund
           npx playwright install --with-deps chromium
-      - name: Run desktop and mobile browser checks
+      - name: Run desktop-only browser checks
         run: node scripts/browser-smoke.mjs
       - name: Upload screenshots and test evidence
         if: always()
