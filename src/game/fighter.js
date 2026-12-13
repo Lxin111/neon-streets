@@ -1326,6 +1326,29 @@ export class FighterGame{
    const apply=async gltf=>{
     try{
      this.realisticAsset=gltf;this.realisticAssetKind='renderpeople-scan';
+     // The source GLB geometry is shared by all SkeletonUtils clones. Cache
+     // its bind-pose bounds once instead of walking every vertex for every NPC.
+     const sourceBounds=new THREE.Box3().setFromObject(gltf.scene);
+     const sourceSize=sourceBounds.getSize(new THREE.Vector3());
+     this.realisticAssetBounds={min:sourceBounds.min.clone(),max:sourceBounds.max.clone(),height:sourceSize.y};
+     // Prepare one immutable, corrected walk clip. Never edit gltf.animations[0]:
+     // every enemy mixer can safely reuse this clip without changing the source.
+     const sourceClip=(gltf.animations||[]).find(clip=>clip?.tracks?.length&&clip.duration>0);
+     if(sourceClip){
+      const walkClip=sourceClip.clone();
+      for(const track of walkClip.tracks){
+       if(track.times.length>1&&track.times[0]<.06){
+        const size=track.getValueSize();
+        for(let i=0;i<size;i++)track.values[i]=track.values[size+i];
+       }
+      }
+      this.realisticWalkClip=walkClip;
+      this.realisticIdleClip=walkClip.clone();
+      this.realisticIdleClip.name='Renderpeople_Idle';
+     }else{
+      this.realisticWalkClip=null;this.realisticIdleClip=null;
+      console.warn('真人扫描模型没有可用动画片段，将使用程序化姿态。');
+     }
      const enemies=this.enemies.filter(enemy=>!enemy.dead&&!enemy.elite&&!enemy.boss);
      for(let i=0;i<enemies.length;i++){
       try{this.attachRealisticModel(enemies[i]);}
@@ -1366,40 +1389,71 @@ export class FighterGame{
  attachRealisticModel(enemy){
   if(!enemy||enemy.elite||enemy.boss||!this.realisticAsset||enemy.model.visualRoot)return;
   const rig=enemy.model,visual=cloneSkeleton(this.realisticAsset.scene);
-  // Normalize only after resetting the cloned scene root scale. The old code
-  // measured height before this reset, which could produce an enormous scale
-  // (or a nearly invisible model) when the GLB root carried a non-unit scale.
   visual.scale.set(1,1,1);visual.updateMatrixWorld(true);
-  const box=new THREE.Box3().setFromObject(visual),size=box.getSize(new THREE.Vector3()),height=size.y;
-  if(!Number.isFinite(height)||height<0.25||height>20)throw new Error('真人扫描模型尺寸异常：'+height);
-  visual.position.x-=(box.min.x+box.max.x)*.5;visual.position.y-=box.min.y;visual.position.z-=(box.min.z+box.max.z)*.5;
-  const group=new THREE.Group();group.rotation.y=Math.PI;group.add(visual);group.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;}});
+  const bounds=this.realisticAssetBounds;
+  const height=bounds?.height;
+  if(!Number.isFinite(height)||height<.25||height>20)throw new Error('真人扫描模型尺寸异常：'+height);
+  // Bounds are computed once from the source asset; all clones share the same
+  // geometry and bind pose, so per-enemy vertex traversal is unnecessary.
+  visual.position.x-=(bounds.min.x+bounds.max.x)*.5;
+  visual.position.y-=bounds.min.y;
+  visual.position.z-=(bounds.min.z+bounds.max.z)*.5;
+  const group=new THREE.Group();group.rotation.y=Math.PI;group.add(visual);
   const look=GANG_LOOKS[(Number(enemy.seed)||0)%GANG_LOOKS.length];
   applyGangWardrobe(visual,look);
-  // Keep scans roughly two metres tall but vary build so the squad does not
-  // read as six clones of the same mannequin.
   const seed=Number(enemy.seed)||0;
   const bodyHeight=1.93+((seed*17)%5)*.028;
   group.scale.set((bodyHeight/height)*(.96+((seed*7)%5)*.02),bodyHeight/height,(bodyHeight/height)*(.97+((seed*13)%5)*.015));
-  rig.root.traverse(o=>{if(o.isMesh&&!o.userData.contactShadow)o.visible=false;});rig.root.add(group);rig.visualRoot=group;rig.look=look;
-  rig.mixer=new THREE.AnimationMixer(group);rig.actions={};
-  const bonePrefix='rp_nathan_animated_003_walking_';rig.bones={upperarmR:group.getObjectByName(bonePrefix+'upperarm_r'),lowerarmR:group.getObjectByName(bonePrefix+'lowerarm_r'),upperarmL:group.getObjectByName(bonePrefix+'upperarm_l'),lowerarmL:group.getObjectByName(bonePrefix+'lowerarm_l'),upperlegR:group.getObjectByName(bonePrefix+'upperleg_r'),lowerlegR:group.getObjectByName(bonePrefix+'lowerleg_r'),spine:group.getObjectByName(bonePrefix+'spine_02'),chest:group.getObjectByName(bonePrefix+'spine_03'),neck:group.getObjectByName(bonePrefix+'neck'),head:group.getObjectByName(bonePrefix+'head'),handR:group.getObjectByName(bonePrefix+'hand_r'),handL:group.getObjectByName(bonePrefix+'hand_l')};
-  // A single shared outfit kit (mask, chest rig, pauldron, pack, weapon) is
-  // driven from the animated bones each frame. This keeps gear aligned with
-  // the scan instead of floating at hardcoded world offsets.
-  this.buildScannedGear(enemy,rig,group);
-  // Frame 0 of this scan is a T-pose. T=0.08 already has the arms down by the
-  // sides, which makes a believable idle without extra animation data.
-  // The scan animation opens with one T-pose key before snapping into the
-  // walk. Replace that opening key so looping does not flash a T-pose.
-  const walkClip=this.realisticAsset.animations[0];
-  for(const track of walkClip.tracks){
-   if(track.times.length>1&&track.times[0]<.06){
-    const size=track.getValueSize();
-    for(let i=0;i<size;i++)track.values[i]=track.values[size+i];
-   }
+  rig.root.traverse(o=>{if(o.isMesh&&!o.userData.contactShadow)o.visible=false;});
+  rig.root.add(group);rig.visualRoot=group;rig.look=look;
+  group.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;}});
+  // Resolve the scan's skeleton once per clone. Exact FBX names are preferred;
+  // suffix matching keeps the rig resilient to Blender armature prefixes.
+  const bonePrefix='rp_nathan_animated_003_walking_';
+  const namedBones=new Map();
+  group.traverse(o=>{if(o.isBone)namedBones.set(o.name.toLowerCase(),o);});
+  const findBone=suffix=>namedBones.get((bonePrefix+suffix).toLowerCase())
+    ||[...namedBones.entries()].find(([name])=>name.endsWith(suffix.toLowerCase()))?.[1]
+    ||null;
+  rig.bones={
+   upperarmR:findBone('upperarm_r'),lowerarmR:findBone('lowerarm_r'),
+   upperarmL:findBone('upperarm_l'),lowerarmL:findBone('lowerarm_l'),
+   upperlegR:findBone('upperleg_r'),lowerlegR:findBone('lowerleg_r'),
+   upperlegL:findBone('upperleg_l'),lowerlegL:findBone('lowerleg_l'),
+   spine:findBone('spine_02'),chest:findBone('spine_03'),
+   neck:findBone('neck'),head:findBone('head'),
+   handR:findBone('hand_r'),handL:findBone('hand_l')
+  };
+  // Keep a clean bind-pose snapshot. The procedural combat offsets are applied
+  // after the mixer each frame, starting from a fresh pose to prevent Euler
+  // rotation drift (the previous += offsets accumulated indefinitely).
+  rig.boneRestPose={};
+  for(const [key,bone] of Object.entries(rig.bones)){
+   if(bone)rig.boneRestPose[key]={position:bone.position.clone(),quaternion:bone.quaternion.clone(),scale:bone.scale.clone()};
   }
-  const walkAction=rig.mixer.clipAction(walkClip);const idleClip=walkClip.clone();idleClip.name='Idle_Pose';const idleAction=rig.mixer.clipAction(idleClip);idleAction.play();idleAction.timeScale=0;idleAction.time=.076+((Number(enemy.seed)||0)%5)*.004;rig.mixer.update(0);rig.actions={idle:idleAction,'brisk walk':walkAction,run:walkAction};rig.activeAction=idleAction;
+  const requiredBones=['upperarmR','upperarmL','lowerarmR','spine','head'];
+  const missingBones=requiredBones.filter(key=>!rig.bones[key]);
+  rig.animationDiagnostics={
+   clip:this.realisticWalkClip?.name||null,
+   duration:this.realisticWalkClip?.duration||0,
+   tracks:this.realisticWalkClip?.tracks?.length||0,
+   mappedBones:Object.keys(rig.bones).filter(key=>!!rig.bones[key]),
+   missingBones
+  };
+  this.buildScannedGear(enemy,rig,group);
+  rig.mixer=null;rig.actions={};rig.activeAction=null;
+  if(this.realisticWalkClip&&this.realisticIdleClip){
+   rig.mixer=new THREE.AnimationMixer(group);
+   const walkAction=rig.mixer.clipAction(this.realisticWalkClip);
+   const idleAction=rig.mixer.clipAction(this.realisticIdleClip);
+   idleAction.play();idleAction.timeScale=0;
+   idleAction.time=Math.min(.08,Math.max(0,this.realisticIdleClip.duration*.12));
+   rig.mixer.update(0);
+   rig.actions={idle:idleAction,'brisk walk':walkAction,run:walkAction};
+   rig.activeAction=idleAction;
+  }
+  if(missingBones.length)console.warn('真人扫描骨骼映射不完整：',missingBones,rig.animationDiagnostics);
+  rig.animationReady=!!rig.mixer&&missingBones.length===0;
  }
  buildScannedGear(enemy,rig,group){
   const look=rig.look,root=rig.root,fabricBump=gearFabricBump();
@@ -2434,7 +2488,47 @@ initMinimap(){
    const now=performance.now();e.hulkWatchStart??=now;if(now-e.hulkWatchStart<20000&&now-(e.hulkWatchAt||0)>=500){e.hulkWatchAt=now;const p=this.player.root.position,world=root?.getWorldPosition(new THREE.Vector3())||new THREE.Vector3(NaN,NaN,NaN),state={elapsedMs:Math.round(now-e.hulkWatchStart),hp:e.hp,maxHp:e.maxHp,dead:!!e.dead,inEnemies:this.enemies.includes(e),rootVisible:root?.visible,parent:root?.parent?.type||null,sceneAttached:root?.parent===this.scene,position:{x:+world.x.toFixed(2),y:+world.y.toFixed(2),z:+world.z.toFixed(2)},distance:+world.distanceTo(p).toFixed(2),meshVisible:0,meshTotal:0};root?.traverse(o=>{if(o.isMesh){state.meshTotal++;if(o.visible)state.meshVisible++;}});hulkDiagnosticCode('HULK_RUNTIME_STATE',state);if(e.dead)hulkDiagnosticCode('HULK_BOSS_MARKED_DEAD',state);if(!root?.parent)hulkDiagnosticCode('HULK_RUNTIME_DETACHED',state);if(root&&!root.visible)hulkDiagnosticCode('HULK_RUNTIME_HIDDEN',state);}}if(e.dead){if(e.boss&&e.bossType===0)hulkDiagnosticCode('HULK_DEATH_ANIMATION',{hp:e.hp,deathTime:e.deathTime,position:e.model.root.position.toArray()});const rig=e.model;e.deathTime=Math.max(0,(e.deathTime??.85)-dt);if(rig.bones){if(rig.bones.upperarmR)rig.bones.upperarmR.rotation.z-=dt*1.5;if(rig.bones.upperarmL)rig.bones.upperarmL.rotation.z+=dt*1.5;if(rig.bones.lowerarmR)rig.bones.lowerarmR.rotation.x-=dt*.8;}rig.root.rotation.z=THREE.MathUtils.damp(rig.root.rotation.z,.95,4,dt);rig.root.position.y=Math.max(-.45,rig.root.position.y-dt*.55);if(e.deathMats&&e.deathTint&&e.deathTime>0){const k=e.deathTime/.85;for(const entry of e.deathMats){entry.material.emissive.copy(entry.base).lerp(e.deathTint,k*.7);entry.material.emissiveIntensity=Math.max(entry.intensity,.7+1.4*k);}}else if(e.deathTime<=0){e.deathMats=null;}if(e.deathTime<=0)rig.root.visible=false;return;}const m=e.model.root,p=this.player.root;
    if(e.boss&&e.bossType===0&&(!Number.isFinite(m.position.x)||!Number.isFinite(m.position.y)||!Number.isFinite(m.position.z)||!Number.isFinite(p.position.x)||!Number.isFinite(p.position.y)||!Number.isFinite(p.position.z))){m.position.set(Number.isFinite(p.position.x)?p.position.x:0,0,(Number.isFinite(p.position.z)?p.position.z:5)-9);p.position.set(Number.isFinite(p.position.x)?p.position.x:0,0,Number.isFinite(p.position.z)?p.position.z:5);}
    const delta=p.position.clone().sub(m.position),dist=delta.length(),rig=e.model,phase=performance.now()*.001+(Number(e.seed)||0)*.73;
-   if(e.boss&&e.bossType===0&&(!Number.isFinite(dist)||!Number.isFinite(delta.x)||!Number.isFinite(delta.z))){hulkDiagnosticCode('HULK_INVALID_BOSS_VECTOR',{player:p.position.toArray(),boss:m.position.toArray(),delta:delta.toArray(),dist,dt});m.position.set(p.position.x,0,p.position.z-9);return;}if(e.boss&&e.bossType===0){if(rig.root.parent!==this.scene)this.scene.add(rig.root);rig.root.visible=true;rig.root.traverse(o=>{if(o.isMesh){o.visible=true;o.frustumCulled=false;if(o.material){const materials=Array.isArray(o.material)?o.material:[o.material];for(const material of materials){if(material.side!==THREE.DoubleSide){material.side=THREE.DoubleSide;material.needsUpdate=true;}}}}});}if(rig.mixer){rig.mixer.update(dt);const desired=dist>1.7?(dist>8?'run':'brisk walk'):'idle';const next=rig.actions?.[desired]||rig.actions?.idle;if(next&&next!==rig.activeAction){rig.activeAction?.fadeOut(.22);next.reset().fadeIn(.22).play();if(desired!=='idle')next.time=.08;rig.activeAction=next;}if(next&&next===rig.actions?.idle){next.paused=false;next.timeScale=0;next.time=.078+Math.sin(phase*1.25)*.004;}else if(next){next.paused=false;next.timeScale=desired==='run'?1.38:1;}rig.mixer.update(0);}e.swingTime=Math.max(0,(e.swingTime||0)-dt);if(rig.bones){const swing=e.swingTime>0?Math.sin((.36-e.swingTime)/.36*Math.PI):0,breath=Math.sin(phase*1.35)*.025;if(rig.bones.upperarmR){rig.bones.upperarmR.rotation.x+=(e.ranged?-.72: -swing*1.48)+breath;rig.bones.upperarmR.rotation.z=THREE.MathUtils.damp(rig.bones.upperarmR.rotation.z,dist>1.7?-.72:-.92,8,dt);}if(rig.bones.upperarmL){rig.bones.upperarmL.rotation.z=THREE.MathUtils.damp(rig.bones.upperarmL.rotation.z,dist>1.7?.72:.92,8,dt);}if(rig.bones.lowerarmR)rig.bones.lowerarmR.rotation.x+=(e.ranged?1.08:-swing*.52);if(rig.bones.upperarmL)rig.bones.upperarmL.rotation.x+=(e.ranged?-.66: swing*.22)+breath*.7;if(rig.bones.lowerarmL&&e.ranged)rig.bones.lowerarmL.rotation.x+=.32;if(rig.bones.upperlegR&&dist<1.7)rig.bones.upperlegR.rotation.x+=Math.sin(phase)*.025;if(rig.bones.upperlegL&&dist<1.7)rig.bones.upperlegL.rotation.x-=Math.sin(phase)*.025;}e.attack-=dt;e.stun=Math.max(0,e.stun-dt);rig.anim+=dt*(e.navBlocked?1.5:dist>2?7:2.2);const stride=Math.sin(rig.anim)*.52;rig.legL.rotation.x=dist>1.7&&!e.navBlocked?stride:Math.sin(phase)*.035;rig.legR.rotation.x=dist>1.7&&!e.navBlocked?-stride:Math.sin(phase+1.2)*.035;rig.root.position.y=Math.abs(Math.sin(phase*1.7))*.025;if(e.stun>0&&!e.boss){e.hitPending=0;rig.armR.rotation.x=THREE.MathUtils.damp(rig.armR.rotation.x,-.5,7,dt);rig.armL.rotation.x=THREE.MathUtils.damp(rig.armL.rotation.x,-.35,7,dt);if(rig.gear)this.updateScannedGear(e);return;}if(e.hitPending>0){e.hitPending=Math.max(0,e.hitPending-dt);if(e.hitPending<=0){e.hitPending=0;if(!e.dead&&m.position.distanceTo(p.position)<2.5)this.damagePlayerFromMelee(e);}}if(e.boss){this.updateBossEnemy(e,dt,delta,dist,phase);return;}if(e.ranged){m.rotation.y=Math.atan2(-delta.x,-delta.z);rig.armR.rotation.x=THREE.MathUtils.damp(rig.armR.rotation.x,-1.05,5,dt);rig.armL.rotation.x=THREE.MathUtils.damp(rig.armL.rotation.x,-.72,5,dt);if(dist>7){delta.normalize();this.moveEnemyToward(e,delta.clone().normalize().multiplyScalar(Math.min(1.5*dt,dist-6)),e.elite?.78:.42);}if(e.attack<=0&&dist<19){e.attack=2.3+Math.random();rig.armR.rotation.x=-1.42;rig.armR.rotation.z=-.08;this.fireBullet(e);this.onToast?.('敌方射手开火！');}}else if(dist>1.65){delta.normalize();this.moveEnemyToward(e,delta.clone().normalize().multiplyScalar(Math.min(2.1*dt,dist-1.3)),e.elite?.78:.42);m.rotation.y=Math.atan2(-delta.x,-delta.z);rig.armR.rotation.x=THREE.MathUtils.damp(rig.armR.rotation.x,-.18+Math.sin(phase*1.8)*.12,5,dt);rig.armL.rotation.x=THREE.MathUtils.damp(rig.armL.rotation.x,-.12+Math.sin(phase*1.8+1)*.12,5,dt);}else if(e.attack<=0){e.attack=1.4;e.swingTime=.36;e.hitPending=.2;rig.armR.rotation.x=-2.05;rig.armR.rotation.z=-.16;rig.armL.rotation.x=.35;}if(rig.gear)this.updateScannedGear(e);}
+   if(e.boss&&e.bossType===0&&(!Number.isFinite(dist)||!Number.isFinite(delta.x)||!Number.isFinite(delta.z))){hulkDiagnosticCode('HULK_INVALID_BOSS_VECTOR',{player:p.position.toArray(),boss:m.position.toArray(),delta:delta.toArray(),dist,dt});m.position.set(p.position.x,0,p.position.z-9);return;}if(e.boss&&e.bossType===0){if(rig.root.parent!==this.scene)this.scene.add(rig.root);rig.root.visible=true;rig.root.traverse(o=>{if(o.isMesh){o.visible=true;o.frustumCulled=false;if(o.material){const materials=Array.isArray(o.material)?o.material:[o.material];for(const material of materials){if(material.side!==THREE.DoubleSide){material.side=THREE.DoubleSide;material.needsUpdate=true;}}}}});}if(rig.mixer){
+    // Reset animated bones before evaluating the clip. This makes the mixer
+    // the single source of pose truth and prevents procedural offsets from
+    // accumulating across frames on tracks that are absent from the FBX.
+    if(rig.boneRestPose&&rig.bones)for(const [key,pose] of Object.entries(rig.boneRestPose)){
+     const bone=rig.bones[key];if(!bone)continue;
+     bone.position.copy(pose.position);bone.quaternion.copy(pose.quaternion);bone.scale.copy(pose.scale);
+    }
+    const desired=dist>1.7?(dist>8?'run':'brisk walk'):'idle';
+    const next=rig.actions?.[desired]||rig.actions?.idle;
+    if(next&&next!==rig.activeAction){
+     rig.activeAction?.fadeOut(.22);next.reset().fadeIn(.22).play();
+     if(desired!=='idle')next.time=Math.min(.08,next.getClip().duration*.08);
+     rig.activeAction=next;
+    }
+    if(next&&next===rig.actions?.idle){
+     next.paused=false;next.timeScale=0;
+     next.time=.078+Math.sin(phase*1.25)*.004;
+    }else if(next){next.paused=false;next.timeScale=desired==='run'?1.38:1;}
+    rig.mixer.update(dt);
+    rig.mixer.update(0);
+   }e.swingTime=Math.max(0,(e.swingTime||0)-dt);if(rig.bones){
+    const swing=e.swingTime>0?Math.sin((.36-e.swingTime)/.36*Math.PI):0;
+    const breath=Math.sin(phase*1.35)*.025;
+    const rest=rig.boneRestPose||{};
+    const base=(key,axis)=>rest[key]?.quaternion?new THREE.Euler().setFromQuaternion(rest[key].quaternion)[axis]:0;
+    if(rig.bones.upperarmR){
+     rig.bones.upperarmR.rotation.x+= (e.ranged?-.72:-swing*1.48)+breath;
+     const target=base('upperarmR','z')+(dist>1.7?-.18:-.25);
+     rig.bones.upperarmR.rotation.z=THREE.MathUtils.damp(rig.bones.upperarmR.rotation.z,target,8,dt);
+    }
+    if(rig.bones.upperarmL){
+     const target=base('upperarmL','z')+(dist>1.7?.18:.25);
+     rig.bones.upperarmL.rotation.z=THREE.MathUtils.damp(rig.bones.upperarmL.rotation.z,target,8,dt);
+     rig.bones.upperarmL.rotation.x+=(e.ranged?-.66:swing*.22)+breath*.7;
+    }
+    if(rig.bones.lowerarmR)rig.bones.lowerarmR.rotation.x+=(e.ranged?1.08:-swing*.52);
+    if(rig.bones.lowerarmL&&e.ranged)rig.bones.lowerarmL.rotation.x+=.32;
+    if(rig.bones.upperlegR&&dist<1.7)rig.bones.upperlegR.rotation.x+=Math.sin(phase)*.025;
+    if(rig.bones.upperlegL&&dist<1.7)rig.bones.upperlegL.rotation.x-=Math.sin(phase)*.025;
+   }e.attack-=dt;e.stun=Math.max(0,e.stun-dt);rig.anim+=dt*(e.navBlocked?1.5:dist>2?7:2.2);const stride=Math.sin(rig.anim)*.52;rig.legL.rotation.x=dist>1.7&&!e.navBlocked?stride:Math.sin(phase)*.035;rig.legR.rotation.x=dist>1.7&&!e.navBlocked?-stride:Math.sin(phase+1.2)*.035;rig.root.position.y=Math.abs(Math.sin(phase*1.7))*.025;if(e.stun>0&&!e.boss){e.hitPending=0;rig.armR.rotation.x=THREE.MathUtils.damp(rig.armR.rotation.x,-.5,7,dt);rig.armL.rotation.x=THREE.MathUtils.damp(rig.armL.rotation.x,-.35,7,dt);if(rig.gear)this.updateScannedGear(e);return;}if(e.hitPending>0){e.hitPending=Math.max(0,e.hitPending-dt);if(e.hitPending<=0){e.hitPending=0;if(!e.dead&&m.position.distanceTo(p.position)<2.5)this.damagePlayerFromMelee(e);}}if(e.boss){this.updateBossEnemy(e,dt,delta,dist,phase);return;}if(e.ranged){m.rotation.y=Math.atan2(-delta.x,-delta.z);rig.armR.rotation.x=THREE.MathUtils.damp(rig.armR.rotation.x,-1.05,5,dt);rig.armL.rotation.x=THREE.MathUtils.damp(rig.armL.rotation.x,-.72,5,dt);if(dist>7){delta.normalize();this.moveEnemyToward(e,delta.clone().normalize().multiplyScalar(Math.min(1.5*dt,dist-6)),e.elite?.78:.42);}if(e.attack<=0&&dist<19){e.attack=2.3+Math.random();rig.armR.rotation.x=-1.42;rig.armR.rotation.z=-.08;this.fireBullet(e);this.onToast?.('敌方射手开火！');}}else if(dist>1.65){delta.normalize();this.moveEnemyToward(e,delta.clone().normalize().multiplyScalar(Math.min(2.1*dt,dist-1.3)),e.elite?.78:.42);m.rotation.y=Math.atan2(-delta.x,-delta.z);rig.armR.rotation.x=THREE.MathUtils.damp(rig.armR.rotation.x,-.18+Math.sin(phase*1.8)*.12,5,dt);rig.armL.rotation.x=THREE.MathUtils.damp(rig.armL.rotation.x,-.12+Math.sin(phase*1.8+1)*.12,5,dt);}else if(e.attack<=0){e.attack=1.4;e.swingTime=.36;e.hitPending=.2;rig.armR.rotation.x=-2.05;rig.armR.rotation.z=-.16;rig.armL.rotation.x=.35;}if(rig.gear)this.updateScannedGear(e);}
  loadCampaignSave(){
   let saved=null,pendingRestore=null;
   try{pendingRestore=JSON.parse(localStorage.getItem('ns_campaign_restore_pending')||'null');}catch{}
