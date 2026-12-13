@@ -468,6 +468,61 @@ function makeOtherBoss(scene,type){
    for(let i=0;i<4;i++)plate(.09,.065,.045,glow,[side*(.28+i*.14),1.72,-.82],[0,0,0]);
   }
  }
+ // Distinct facial construction keeps every boss readable at combat distance.
+ const eyeSocket=mat('#090d14',.42,.38);
+ const eyeMats={
+  1:new THREE.MeshStandardMaterial({color:'#aef7ff',emissive:'#45dfff',emissiveIntensity:1.7,metalness:.28,roughness:.18}),
+  2:new THREE.MeshStandardMaterial({color:'#dfff9d',emissive:'#a4ff30',emissiveIntensity:1.5,metalness:.1,roughness:.3}),
+  3:new THREE.MeshStandardMaterial({color:'#ffca7a',emissive:'#ff8731',emissiveIntensity:1.65,metalness:.45,roughness:.2}),
+  4:new THREE.MeshStandardMaterial({color:'#ffb0c9',emissive:'#ff1d64',emissiveIntensity:2,metalness:.25,roughness:.18}),
+  5:new THREE.MeshStandardMaterial({color:'#c6f4ff',emissive:'#65d9ff',emissiveIntensity:1.35,metalness:.65,roughness:.2})
+ };
+ const eyes=eyeMats[type]||glow;
+ if(type===1){
+  plate(.54,.48,.105,trim,[0,2.43,-.392],[0,0,0]);
+  for(const side of [-1,1]){
+   part(new THREE.SphereGeometry(.083,20,14),eyeSocket,[side*.14,2.52,-.465],[1,.78,.48]);
+   part(new THREE.SphereGeometry(.046,18,12),eyes,[side*.14,2.52,-.495],[1,.8,.42]);
+   part(new THREE.BoxGeometry(.17,.045,.04),dark,[side*.14,2.63,-.46],[1,1,1],[0,0,-side*.1]);
+  }
+  part(new THREE.ConeGeometry(.055,.2,8),dark,[0,2.34,-.49],[1,1,1],[Math.PI,0,0]);
+  part(new THREE.TorusGeometry(.085,.016,6,18),dark,[0,2.23,-.48],[1,.42,1],[0,0,0]);
+ }else if(type===2){
+  orb(.28,dark,[0,2.28,-.34],[1.15,.72,.8]);
+  for(const side of [-1,1]){
+   part(new THREE.SphereGeometry(.09,18,12),eyeSocket,[side*.17,2.55,-.425],[1.3,.7,.5]);
+   part(new THREE.SphereGeometry(.055,18,12),eyes,[side*.17,2.55,-.46],[1.2,.72,.5]);
+   part(new THREE.ConeGeometry(.105,.44,8),trim,[side*.22,2.12,-.52],[1,1,1],[Math.PI,0,side*.2]);
+  }
+  part(new THREE.ConeGeometry(.085,.28,7),dark,[0,2.34,-.57],[1,1,1],[Math.PI,0,0]);
+ }else if(type===3){
+  plate(.68,.27,.11,dark,[0,2.48,-.405]);
+  part(new THREE.BoxGeometry(.52,.055,.035),eyes,[0,2.52,-.474]);
+  for(const side of [-1,1]){
+   part(new THREE.CylinderGeometry(.075,.075,.045,16),trim,[side*.34,2.49,-.45],[1,1,1],[Math.PI/2,0,0]);
+   part(new THREE.SphereGeometry(.045,16,12),eyes,[side*.34,2.49,-.485]);
+   plate(.13,.29,.09,trim,[side*.34,2.35,-.38],[0,0,side*.16]);
+  }
+  for(let i=0;i<4;i++)part(new THREE.BoxGeometry(.055,.018,.02),glow,[(i-1.5)*.13,2.2,-.466]);
+ }else if(type===4){
+  plate(.5,.5,.105,dark,[0,2.43,-.397]);
+  for(const side of [-1,1]){
+   part(new THREE.SphereGeometry(.115,18,12),eyeSocket,[side*.15,2.53,-.46],[1.2,.66,.5]);
+   part(new THREE.SphereGeometry(.065,18,12),eyes,[side*.15,2.53,-.49],[1.05,.7,.5]);
+   part(new THREE.ConeGeometry(.095,.44,8),trim,[side*.23,2.77,-.36],[1,1,1],[0,0,-side*.48]);
+   part(new THREE.ConeGeometry(.075,.32,8),trim,[side*.2,2.17,-.49],[1,1,1],[Math.PI,0,side*.18]);
+  }
+  part(new THREE.ConeGeometry(.09,.32,8),trim,[0,2.38,-.52],[1,1,1],[Math.PI,0,0]);
+  part(new THREE.BoxGeometry(.24,.045,.035),dark,[0,2.22,-.51]);
+ }else if(type===5){
+  plate(.62,.4,.12,dark,[0,2.43,-.405]);
+  plate(.48,.075,.035,eyes,[0,2.51,-.48]);
+  for(const side of [-1,1]){
+   plate(.17,.34,.1,trim,[side*.32,2.38,-.405],[0,0,side*.18]);
+   for(let i=0;i<3;i++)part(new THREE.CylinderGeometry(.014,.014,.07,8),dark,[side*(.13+i*.055),2.27,-.49],[1,1,1],[Math.PI/2,0,0]);
+  }
+  plate(.12,.19,.09,trim,[0,2.29,-.48]);
+ }
  // Shoulder shells, articulated arms and oversized forearm guards.
  const armL=new THREE.Group(),armR=new THREE.Group();armL.position.set(-.66,1.94,0);armR.position.set(.66,1.94,0);root.add(armL,armR);
  for(const [g,side] of [[armL,-1],[armR,1]]){
