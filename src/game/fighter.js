@@ -419,7 +419,7 @@ function makeOtherBoss(scene,type){
  const capePanel=(points,material,pos,rot,parent=root)=>{
   const shape=new THREE.Shape();shape.moveTo(points[0][0],points[0][1]);for(let i=1;i<points.length;i++)shape.lineTo(points[i][0],points[i][1]);shape.closePath();
   const geo=new THREE.ExtrudeGeometry(shape,{depth:.035,bevelEnabled:true,bevelSegments:2,bevelSize:.012,bevelThickness:.01,steps:1});geo.translate(0,0,-.0175);
-  const m=part(geo,material,pos,null,rot,parent);m.material.side=THREE.DoubleSide;return m;
+  const m=part(geo,material,pos,null,rot,parent);m.material.side=THREE.DoubleSide;m.userData.restRotationZ=rot?.[2]??0;return m;
  };
  const body=orb(type===2?.86:.82,base,[0,1.43,0],type===2?[1.04,.96,.9]:type===1?[.78,1.28,.68]:[1,1.08,.78]);
  const chest=plate(type===1?.86:type===2?1.42:type===3?1.5:type===4?1.12:1.28,.72,.26,trim,[0,1.68,-.66],[.04,0,0]);
@@ -1557,7 +1557,7 @@ initMinimap(){
   if(e.spider&&rig.legs)for(const leg of rig.legs){const a=leg.userData.phase||0;leg.rotation.z=Math.sin(phase*4+a)*.13;leg.rotation.x=Math.cos(phase*4+a)*.08;}
   if(e.bossType===1){const sweep=Math.sin(phase*2.4)*.12;if(rig.armL)rig.armL.rotation.z=THREE.MathUtils.damp(rig.armL.rotation.z,-.18+sweep,3,dt);if(rig.armR)rig.armR.rotation.z=THREE.MathUtils.damp(rig.armR.rotation.z,.18-sweep,3,dt);}
   if(e.bossType===2&&root.userData.mutantTail){const tail=root.userData.mutantTail;tail.rotation.x=THREE.MathUtils.damp(tail.rotation.x,Math.sin(phase*2.1)*.12,3,dt);tail.rotation.y=THREE.MathUtils.damp(tail.rotation.y,Math.sin(phase*1.4)*.16,3,dt);}
-  if((e.bossType===1||e.bossType===5)&&root.userData.capePanels){for(let i=0;i<root.userData.capePanels.length;i++){const panel=root.userData.capePanels[i],swing=Math.sin(phase*1.65+i*.7)*.055;panel.rotation.z=THREE.MathUtils.damp(panel.rotation.z,swing,2.6,dt);}}
+  if((e.bossType===1||e.bossType===5)&&root.userData.capePanels){for(let i=0;i<root.userData.capePanels.length;i++){const panel=root.userData.capePanels[i],swing=Math.sin(phase*1.65+i*.7)*.055;panel.rotation.z=THREE.MathUtils.damp(panel.rotation.z,(panel.userData.restRotationZ||0)+swing,2.6,dt);}}
   if(e.bossType===4&&root.userData.crystalWings){for(let i=0;i<root.userData.crystalWings.length;i++){const wing=root.userData.crystalWings[i];wing.rotation.z=THREE.MathUtils.damp(wing.rotation.z,wing.userData.restZ+Math.sin(phase*1.9+i*.45)*.07,3,dt);}}
   if(e.bossType===3&&root.userData.shoulderCannons){for(let i=0;i<root.userData.shoulderCannons.length;i++){const cannon=root.userData.shoulderCannons[i],recoil=e.volleyWindup>0?Math.sin((.58-e.volleyWindup)*8)*.05:0;cannon.position.z=THREE.MathUtils.damp(cannon.position.z,cannon.userData.restZ+recoil,5,dt);}}
   e.weakpointOpen=false;const cadence=e.enraged?.72:1;
