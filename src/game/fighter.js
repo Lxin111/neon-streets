@@ -1328,9 +1328,12 @@ export class FighterGame{
      this.realisticAsset=gltf;this.realisticAssetKind='renderpeople-scan';
      // The source GLB geometry is shared by all SkeletonUtils clones. Cache
      // its bind-pose bounds once instead of walking every vertex for every NPC.
+     const sourceRootScale=gltf.scene.scale.clone();
+     gltf.scene.scale.set(1,1,1);gltf.scene.updateMatrixWorld(true);
      const sourceBounds=new THREE.Box3().setFromObject(gltf.scene);
      const sourceSize=sourceBounds.getSize(new THREE.Vector3());
      this.realisticAssetBounds={min:sourceBounds.min.clone(),max:sourceBounds.max.clone(),height:sourceSize.y};
+     gltf.scene.scale.copy(sourceRootScale);gltf.scene.updateMatrixWorld(true);
      // Prepare one immutable, corrected walk clip. Never edit gltf.animations[0]:
      // every enemy mixer can safely reuse this clip without changing the source.
      const sourceClip=(gltf.animations||[]).find(clip=>clip?.tracks?.length&&clip.duration>0);
