@@ -51,18 +51,22 @@ try {
     const secondSkin = []; second?.visualRoot?.traverse(o => { if (o.isSkinnedMesh) secondSkin.push(o.skeleton); });
     const rig = first;
     const walk = rig?.actions?.['brisk walk'];
-    const before = walk?.time ?? 0;
     if (walk && rig.mixer) {
       rig.activeAction?.stop();
+      rig.mixer.timeScale = 1;
       walk.reset().play(); walk.paused = false; walk.timeScale = 1;
-      rig.mixer.update(.2);
+      rig.mixer.update(.12);
     }
-    const after = walk?.time ?? 0;
+    const firstTime = walk?.time ?? 0;
+    if (walk && rig.mixer) rig.mixer.update(.18);
+    const secondTime = walk?.time ?? 0;
     const result = {
       enemies: scanned.length,
       distinctSkeletons: firstSkin.length > 0 && secondSkin.length > 0 && firstSkin[0] !== secondSkin[0],
       independentBones: !!first?.bones?.upperarmR && !!second?.bones?.upperarmR && first.bones.upperarmR !== second.bones.upperarmR,
-      walkTimeAdvanced: after > before + .05,
+      walkTimeAdvanced: firstTime > .05 && secondTime > firstTime + .05,
+      firstWalkTime: firstTime,
+      secondWalkTime: secondTime,
       clipDuration: walk?.getClip?.().duration || 0,
       trackCount: walk?.getClip?.().tracks?.length || 0
     };
