@@ -1498,7 +1498,25 @@ export class FighterGame{
    const voidCore=new THREE.Mesh(new THREE.IcosahedronGeometry(.22,2),new THREE.MeshStandardMaterial({color:'#a85cff',emissive:'#7b22e6',emissiveIntensity:1.7,metalness:.45,roughness:.16}));voidCore.position.set(0,1.42,-.34);root.add(voidCore);
    const voidLight=new THREE.PointLight('#a34cff',26,10,2);voidLight.position.set(0,1.42,-.65);root.add(voidLight);
   }else if(type===4){
-   // Death-knight profile: layered gorget, overlapping breastplate and rear crest.
+   // Abyss demon: corrupted rib cage, spined mantle and a suspended void reactor.
+   const abyssMat=new THREE.MeshStandardMaterial({color:'#1b1027',metalness:.68,roughness:.34,emissive:'#45105f',emissiveIntensity:.38,bumpMap:metalGrain,bumpScale:.008});
+   for(let row=0;row<4;row++)for(const side of [-1,1]){
+    const rib=new THREE.Mesh(new THREE.CapsuleGeometry(.042,.25,4,9),abyssMat);
+    rib.position.set(side*(.17+row*.012),1.47-row*.13,-.27);rib.rotation.z=side*.58;root.add(rib);
+    const node=new THREE.Mesh(new THREE.SphereGeometry(.025,10,8),trim);
+    node.position.set(side*(.2+row*.012),1.45-row*.13,-.315);root.add(node);
+   }
+   const mantle=new THREE.Mesh(new THREE.ConeGeometry(.76,1.12,9,1,true),abyssMat);
+   mantle.position.set(0,1.48,.27);mantle.rotation.x=-.28;root.add(mantle);
+   for(const side of [-1,1])for(let i=0;i<3;i++){
+    const spike=new THREE.Mesh(new THREE.ConeGeometry(.1,.58-i*.09,8),trim);
+    spike.position.set(side*(.49+i*.1),1.69-i*.14,.12+i*.1);spike.rotation.z=side*.82;root.add(spike);
+   }
+   const voidCore=new THREE.Mesh(new THREE.IcosahedronGeometry(.2,2),new THREE.MeshStandardMaterial({color:'#b86aff',emissive:'#8b24d8',emissiveIntensity:1.8,metalness:.38,roughness:.16}));
+   voidCore.position.set(0,1.4,-.37);root.add(voidCore);
+   const voidLight=new THREE.PointLight('#a34cff',22,9,2);voidLight.position.set(0,1.42,-.62);root.add(voidLight);
+  }else if(type===5){
+   // Death knight: heavy gorget, overlapping breastplate and raised central crest.
    const gorget=new THREE.Mesh(new THREE.TorusGeometry(.36,.085,12,36),armor);
    gorget.position.set(0,1.78,-.08);gorget.scale.set(1.12,.72,1);root.add(gorget);
    const breast=new THREE.Mesh(new THREE.CapsuleGeometry(.22,.48,6,16),armor);
@@ -1515,22 +1533,6 @@ export class FighterGame{
    crest.position.set(0,2.02,.22);crest.rotation.x=-.35;root.add(crest);
    const crestLine=new THREE.Mesh(new THREE.CylinderGeometry(.012,.012,.52,8),trim);
    crestLine.position.set(0,1.99,.31);root.add(crestLine);
-  }else if(type===5){
-   // Frost sentinel: wide collar wings, segmented chest ribs and twin dorsal fins.
-   const collar=new THREE.Mesh(new THREE.TorusGeometry(.42,.07,10,36),armor);
-   collar.position.set(0,1.78,-.04);collar.scale.set(1.28,.62,1);root.add(collar);
-   for(const side of [-1,1]){
-    const wing=new THREE.Mesh(new THREE.ConeGeometry(.19,.82,8),trim);
-    wing.position.set(side*.53,1.72,.04);wing.rotation.z=side*.82;wing.rotation.x=.2;wing.castShadow=true;root.add(wing);
-    for(let row=0;row<3;row++){
-     const rib=new THREE.Mesh(new THREE.BoxGeometry(.17,.09,.055),armor);
-     rib.position.set(side*(.13+row*.11),1.38-row*.14,-.29);rib.rotation.z=side*.12;root.add(rib);
-    }
-    const dorsal=new THREE.Mesh(new THREE.ConeGeometry(.13,.68,8),armor);
-    dorsal.position.set(side*.2,1.63,.31);dorsal.rotation.x=-.55;dorsal.rotation.z=side*.2;root.add(dorsal);
-   }
-   const frostCore=new THREE.Mesh(new THREE.OctahedronGeometry(.18,1),trim);
-   frostCore.position.set(0,1.37,-.37);root.add(frostCore);
   }
  }
  bind(){
