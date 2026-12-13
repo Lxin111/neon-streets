@@ -25,10 +25,11 @@ try {
   page.screenshot = async (options = {}) => {
     try {
       return await nativeScreenshot({
-        timeout: 12000,
         animations: 'disabled',
         caret: 'hide',
-        ...options
+        ...options,
+        // Call sites may request 60s, but CI capture must stay capped.
+        timeout: Math.min(Number(options.timeout) || 12000, 12000)
       });
     } catch (error) {
       console.warn('SCREENSHOT_SKIPPED: ' + (options.path || 'unnamed') + ' — ' + (error?.message || error));
