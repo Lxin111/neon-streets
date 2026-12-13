@@ -1604,7 +1604,7 @@ export class FighterGame{
    indexMark.position.set(Math.cos(angle)*radius,1.35+Math.sin(angle)*radius,-.337);
    indexMark.rotation.z=angle;root.add(indexMark);
    if(i%2===0){
-    const fastener=new THREE.Mesh(new THREE.SphereGeometry(.012,8,6),rearDark);
+    const fastener=new THREE.Mesh(new THREE.SphereGeometry(.012,8,6),armor);
     fastener.position.set(Math.cos(angle)*(radius+.035),1.35+Math.sin(angle)*(radius+.035),-.32);
     root.add(fastener);
    }
