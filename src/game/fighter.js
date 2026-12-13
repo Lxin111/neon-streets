@@ -1488,7 +1488,7 @@ export class FighterGame{
   const metal=new THREE.MeshStandardMaterial({color:'#78848b',roughness:.34,metalness:.88,bumpMap:metalGrain,bumpScale:.008,roughnessMap:metalGrain});
   const darkMetal=new THREE.MeshStandardMaterial({color:'#202830',roughness:.4,metalness:.78,bumpMap:metalGrain,bumpScale:.011,roughnessMap:metalGrain});
   const accent=new THREE.MeshStandardMaterial({color:look.accent,emissive:look.accent,emissiveIntensity:.9,metalness:.45,roughness:.24});
-  const add=(parent,geometry,material)=>{const m=new THREE.Mesh(geometry,material);m.castShadow=true;m.receiveShadow=true;m.userData.scannedGear=true;parent.add(m);return m;};
+  const add=(parent,geometry,material)=>{geometry.morphAttributes??={};const m=new THREE.Mesh(geometry,material);m.castShadow=true;m.receiveShadow=true;m.userData.scannedGear=true;parent.add(m);return m;};
   const gear={};
   const face=new THREE.Group();root.add(face);gear.face=face;
   // Tailored lower-face respirator: a curved, jaw-following cloth panel with
@@ -1521,32 +1521,32 @@ export class FighterGame{
     new THREE.Vector3(side*.065,-.095,-.151),
     new THREE.Vector3(side*.052,-.132,-.142)
    ]);
-   add(face,new THREE.Mesh(new THREE.TubeGeometry(foldCurve,12,.0022,5,false),canvas));
+   add(face,new THREE.TubeGeometry(foldCurve,12,.0022,5,false),canvas);
    const cheekStrap=new THREE.CatmullRomCurve3([
     new THREE.Vector3(side*.105,-.025,-.105),
     new THREE.Vector3(side*.135,-.015,-.065),
     new THREE.Vector3(side*.145,.005,-.015),
     new THREE.Vector3(side*.13,.018,.025)
    ]);
-   add(face,new THREE.Mesh(new THREE.TubeGeometry(cheekStrap,16,.009,7,false),leather));
+   add(face,new THREE.TubeGeometry(cheekStrap,16,.009,7,false),leather);
    const stitchCurve=new THREE.CatmullRomCurve3([
     new THREE.Vector3(side*.065,-.14,-.145),
     new THREE.Vector3(side*.105,-.112,-.132),
     new THREE.Vector3(side*.12,-.065,-.115),
     new THREE.Vector3(side*.11,-.018,-.11)
    ]);
-   add(face,new THREE.Mesh(new THREE.TubeGeometry(stitchCurve,16,.0028,5,false),metal));
+   add(face,new THREE.TubeGeometry(stitchCurve,16,.0028,5,false),metal);
   }
   const noseSeam=new THREE.CatmullRomCurve3([
    new THREE.Vector3(-.045,.016,-.155),new THREE.Vector3(0,.025,-.171),
    new THREE.Vector3(.045,.016,-.155)
   ]);
-  add(face,new THREE.Mesh(new THREE.TubeGeometry(noseSeam,12,.0035,6,false),metal));
+  add(face,new THREE.TubeGeometry(noseSeam,12,.0035,6,false),metal);
   const lowerHem=new THREE.CatmullRomCurve3([
    new THREE.Vector3(-.066,-.137,-.142),new THREE.Vector3(0,-.15,-.168),
    new THREE.Vector3(.066,-.137,-.142)
   ]);
-  add(face,new THREE.Mesh(new THREE.TubeGeometry(lowerHem,18,.0045,6,false),leather));
+  add(face,new THREE.TubeGeometry(lowerHem,18,.0045,6,false),leather);
   if(look.visor){
    // One continuous curved lens band, no floating box across the bridge.
    const visor=add(face,new THREE.CylinderGeometry(.121,.124,.034,20,1,true,Math.PI-.58,1.16),accent);visor.position.y=.046;
