@@ -591,6 +591,40 @@ function makeOtherBoss(scene,type){
    [side*(.57+(k-.5)*.13),.94,-.22],[1,1,.5]);
   forearm.castShadow=true;vambrace.castShadow=true;
  }
+ // Anatomical waist transition and layered abdominal armor. Each segment is
+ // individually beveled and slightly offset so the torso reads as constructed
+ // anatomy rather than a single smooth primitive.
+ const abdomenTone=type===2?dark:(type===4?base:dark);
+ const abdomenZ=type===2?-.505:-.445;
+ plate(type===2?1.02:.82,.18,.11,trim,[0,1.39,abdomenZ],[0,0,0]);
+ for(let row=0;row<3;row++){
+  const y=1.25-row*.19;
+  const width=(type===2?1.08:.78)-row*.12;
+  plate(width,.145,.075,row===1?base:abdomenTone,[0,y,abdomenZ-.055],[0,0,0]);
+  const seam=part(new THREE.BoxGeometry(width*.76,.012,.012),trim,[0,y-.066,abdomenZ-.098]);
+  seam.castShadow=false;
+  for(const side of [-1,1]){
+   const fastener=part(new THREE.SphereGeometry(.018,8,6),glow,
+    [side*(width*.39),y,abdomenZ-.102],[1,1,.45]);
+   fastener.castShadow=false;
+  }
+ }
+ // Rib-side plates follow the torso taper and expose small dark separation gaps.
+ for(const side of [-1,1]){
+  for(let row=0;row<3;row++){
+   const rib=plate(.19,.23,.065,row===1?trim:base,
+    [side*(.48-row*.045),1.48-row*.2,-.27-row*.025],[0,0,side*.2]);
+   rib.castShadow=true;
+  }
+  plate(.38,.2,.12,dark,[side*.43,.91,-.24],[0,0,side*.12]);
+  plate(.31,.12,.08,trim,[side*.43,.9,-.315],[0,0,side*.12]);
+ }
+ // Small vent slots and edge fasteners give close-up shots readable scale.
+ for(let row=0;row<2;row++)for(let col=0;col<4;col++){
+  const x=(col-1.5)*.105;
+  const vent=part(new THREE.BoxGeometry(.045,.012,.012),dark,[x,1.69-row*.055,-.815]);
+  vent.castShadow=false;
+ }
  // Long silhouette pieces from the concept sheet: cloth, crystal, and armor extensions.
  if(type===1){
   // Black-red split mantle with torn pointed ends.
