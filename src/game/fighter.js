@@ -2152,7 +2152,9 @@ spawnEncounter(){
    }catch(error){console.error('街区敌人分批生成失败：',error);}
    finally{
     this.spawningEncounter=false;
-    this.encounterActive=this.enemies.some(enemy=>!enemy.dead);
+    // Let the normal clear-condition handler observe even a wave defeated
+    // during its final spawn frames; otherwise the district could soft-lock.
+    this.encounterActive=this.enemies.length>0;
     this.updateUI();
    }
   })();
