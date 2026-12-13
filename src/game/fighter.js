@@ -578,6 +578,37 @@ function makeOtherBoss(scene,type){
   }
   plate(.12,.19,.09,trim,[0,2.29,-.48]);
  }
+ // Optical micro-detail: inset irises, dark pupils and tiny specular lenses
+ // create readable eye depth without changing each boss's established silhouette.
+ if(type===3){
+  for(let i=0;i<5;i++){
+   const x=(i-2)*.095;
+   part(new THREE.SphereGeometry(.022,12,8),eyeSocket,[x,2.52,-.496],[1,.62,.42]);
+   part(new THREE.SphereGeometry(.011,10,7),eyes,[x,2.52,-.507],[1,.7,.35]);
+  }
+ }else if(type===5){
+  for(const side of [-1,1]){
+   const lens=part(new THREE.SphereGeometry(.035,16,10),eyeSocket,[side*.105,2.51,-.493],[1.55,.34,.38]);
+   lens.castShadow=false;
+   part(new THREE.SphereGeometry(.018,12,8),eyes,[side*.105,2.51,-.508],[1.5,.42,.3]);
+   part(new THREE.SphereGeometry(.007,8,6),new THREE.MeshBasicMaterial({color:'#ffffff'}),[side*.105-.012,2.518,-.516]);
+  }
+ }else{
+  const eyeX=type===2?.17:.15,eyeY=type===1?2.52:type===4?2.53:2.55;
+  const eyeZ=type===1?-.518:type===2?-.482:-.512;
+  for(const side of [-1,1]){
+   const iris=part(new THREE.SphereGeometry(type===2?.035:.029,16,12),eyeSocket,
+    [side*eyeX,eyeY,eyeZ],[1,.9,.34]);
+   iris.castShadow=false;
+   part(new THREE.SphereGeometry(type===2?.019:.016,12,9),eyes,
+    [side*eyeX,eyeY,eyeZ-.014],[1,.92,.3]);
+   part(new THREE.SphereGeometry(.007,8,6),new THREE.MeshBasicMaterial({color:'#ffffff'}),
+    [side*eyeX-.008,eyeY+.009,eyeZ-.022],[1,1,.35]);
+   const lid=part(new THREE.TorusGeometry(type===2?.087:.07,.012,6,20,Math.PI),
+    type===4?trim:dark,[side*eyeX,eyeY+.005,eyeZ+.008],[1,.72,.38],[0,0,Math.PI]);
+   lid.castShadow=false;
+  }
+ }
  // Distinctive upper-head silhouettes for the remaining campaign bosses.
  // Commander: segmented sensor crown and temple housings.
  if(type===3){
