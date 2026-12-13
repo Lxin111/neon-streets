@@ -1346,6 +1346,18 @@ export class FighterGame{
   const cloth=new THREE.MeshStandardMaterial({color:look.cloth,roughness:.94,metalness:.03,bumpMap:fabricBump,bumpScale:.014});
   const canvas=new THREE.MeshStandardMaterial({color:'#4b4a3f',roughness:.96,metalness:.02,bumpMap:fabricBump,bumpScale:.02});
   const leather=new THREE.MeshStandardMaterial({color:'#15171a',roughness:.78,metalness:.06,bumpMap:fabricBump,bumpScale:.007});
+  const bevelPlate=(points,depth,material,position,rotation=[0,0,0])=>{
+   const shape=new THREE.Shape();
+   shape.moveTo(points[0][0],points[0][1]);
+   for(let i=1;i<points.length;i++)shape.lineTo(points[i][0],points[i][1]);
+   shape.closePath();
+   const bevel=Math.min(.028,depth*.22);
+   const geometry=new THREE.ExtrudeGeometry(shape,{depth,steps:1,bevelEnabled:true,bevelSegments:3,bevelSize:bevel,bevelThickness:bevel,curveSegments:2});
+   geometry.translate(0,0,-depth*.5);geometry.computeVertexNormals();
+   const mesh=bossMesh(geometry,material);
+   mesh.position.set(...position);mesh.rotation.set(...rotation);mesh.castShadow=true;mesh.receiveShadow=true;root.add(mesh);
+   return mesh;
+  };
   const metalGrain=gearMetalSurface();
   const metal=new THREE.MeshStandardMaterial({color:'#78848b',roughness:.34,metalness:.88,bumpMap:metalGrain,bumpScale:.008,roughnessMap:metalGrain});
   const darkMetal=new THREE.MeshStandardMaterial({color:'#202830',roughness:.4,metalness:.78,bumpMap:metalGrain,bumpScale:.011,roughnessMap:metalGrain});
@@ -1683,6 +1695,42 @@ export class FighterGame{
    }
    const sideScale=bossMesh(new THREE.BoxGeometry(.105,.23,.055),secondary);
    sideScale.position.set(side*.35,1.2,-.31);sideScale.rotation.z=side*.22;root.add(sideScale);
+  }
+  if(type===3){
+   // Mech Commander: sculpted, bevelled shoulder shells and a faceted breastplate.
+   // The large planes establish a strong silhouette; recessed channels and
+   // smaller service panels supply readable scale without relying on glow.
+   const shoulderPoints=[[-.27,-.13],[-.19,-.25],[.16,-.24],[.3,-.08],[.26,.16],[.08,.25],[-.2,.19]];
+   for(const side of [-1,1]){
+    const shoulder=bevelPlate(shoulderPoints,.115,secondary,[side*.66,1.72,-.255],[0,0,-side*.12]);
+    shoulder.scale.set(side,1,1);
+    const shoulderInset=bevelPlate([[-.17,-.08],[-.1,-.16],[.12,-.15],[.2,-.04],[.13,.12],[-.12,.1]],.024,gasket,[side*.66,1.72,-.326],[0,0,-side*.12]);
+    shoulderInset.scale.set(side,1,1);
+    const shoulderCrest=bevelPlate([[-.16,-.025],[.11,-.025],[.17,.045],[-.13,.09]],.018,trim,[side*.66,1.79,-.344],[0,0,-side*.12]);
+    shoulderCrest.scale.set(side,1,1);
+    for(let vent=0;vent<3;vent++){
+     const slot=bossMesh(new THREE.BoxGeometry(.105,.012,.012),microTrim);
+     slot.position.set(side*(.61+vent*.035),1.62-vent*.035,-.352);slot.rotation.z=-side*.12;root.add(slot);
+    }
+    const pivot=bossMesh(new THREE.CylinderGeometry(.085,.085,.035,16),gasket);
+    pivot.rotation.x=Math.PI/2;pivot.position.set(side*.77,1.49,-.29);root.add(pivot);
+    const pivotCap=bossMesh(new THREE.CylinderGeometry(.052,.052,.04,16),microTrim);
+    pivotCap.rotation.x=Math.PI/2;pivotCap.position.set(side*.77,1.49,-.315);root.add(pivotCap);
+   }
+   bevelPlate([[-.34,-.22],[-.25,-.32],[.25,-.32],[.34,-.22],[.28,.18],[.12,.27],[-.12,.27],[-.28,.18]],.105,secondary,[0,1.43,-.345]);
+   bevelPlate([[-.22,-.13],[-.17,-.2],[.17,-.2],[.22,-.13],[.16,.14],[-.16,.14]],.026,gasket,[0,1.43,-.414]);
+   for(let row=0;row<4;row++){
+    const telemetry=bossMesh(new THREE.BoxGeometry(.22-row*.025,.018,.014),row===0?trim:microTrim);
+    telemetry.position.set(0,1.34+row*.055,-.438);root.add(telemetry);
+   }
+   // Layered forearm shrouds: chamfered plates over dark mechanical gaps.
+   for(const side of [-1,1]){
+    bevelPlate([[-.13,-.2],[-.09,-.27],[.09,-.27],[.14,-.16],[.1,.18],[-.1,.2]],.075,armor,[side*.72,.96,-.2],[0,0,side*.08]);
+    for(let rib=0;rib<4;rib++){
+     const fin=bossMesh(new THREE.BoxGeometry(.17,.018,.045),trim);
+     fin.position.set(side*.72,.86+rib*.065,-.252);fin.rotation.z=side*.08;root.add(fin);
+    }
+   }
   }
   if(type===2){
    const chest=bossMesh(new THREE.BoxGeometry(.58,.62,.13),armor);chest.position.set(0,1.48,-.2);chest.rotation.x=-.08;chest.castShadow=true;root.add(chest);
