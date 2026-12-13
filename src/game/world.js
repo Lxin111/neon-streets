@@ -148,7 +148,7 @@ function box(w, h, d, material, x, y, z, group) {
   batch.matrices.push(transform.matrix.clone());
 }
 
-function makeUnevenRoadSurface(width, depth, segmentsX, segmentsZ, material, seed=1) {
+function makeUnevenRoadSurface(width, depth, segmentsX, segmentsZ, material, seed=1, strength=1) {
   const geometry = new THREE.PlaneGeometry(width, depth, segmentsX, segmentsZ);
   const position = geometry.attributes.position;
   const pits = [];
@@ -159,12 +159,12 @@ function makeUnevenRoadSurface(width, depth, segmentsX, segmentsZ, material, see
     z: (rand() - .5) * depth * .82,
     rx: .42 + rand() * .78,
     rz: .48 + rand() * .95,
-    depth: .022 + rand() * .032
+    depth: (.022 + rand() * .032) * strength
   });
   for (let i = 0; i < position.count; i++) {
     const x = position.getX(i), z = -position.getY(i);
-    let h = .008 * Math.sin(x * .34 + seed) * Math.sin(z * .23 - seed * .7)
-          + .005 * Math.sin(x * .81 + z * .29) * Math.cos(z * .53);
+    let h = strength * (.008 * Math.sin(x * .34 + seed) * Math.sin(z * .23 - seed * .7)
+          + .005 * Math.sin(x * .81 + z * .29) * Math.cos(z * .53));
     for (const pit of pits) {
       const dx = (x - pit.x) / pit.rx, dz = (z - pit.z) / pit.rz;
       const r2 = dx * dx + dz * dz;
@@ -172,7 +172,7 @@ function makeUnevenRoadSurface(width, depth, segmentsX, segmentsZ, material, see
         const bowl = Math.exp(-r2 * 1.25);
         const rim = Math.exp(-Math.pow(Math.sqrt(r2) - 1.12, 2) * 8);
         h -= pit.depth * bowl;
-        h += .006 * rim;
+        h += .006 * rim * strength;
       }
     }
     position.setZ(i, h);
@@ -933,6 +933,14 @@ export async function createWorld(onProgress = () => {}) {
   );
   box(4, .17, 110, sidewalk, -11, -.005, 0, city); box(4, .17, 110, sidewalk, 11, -.005, 0, city);
   box(110, .17, 4, sidewalk, 0, -.005, -11, city); box(110, .17, 4, sidewalk, 0, -.005, 11, city);
+  // Sidewalks receive a much softer displacement than the road: barely visible
+  // slab settlement and worn patches, with no sharp lips that could catch feet.
+  city.add(
+    makeUnevenRoadSurface(4, 110, 18, 220, sidewalk, 121, .24).translateX(-11),
+    makeUnevenRoadSurface(4, 110, 18, 220, sidewalk, 127, .24).translateX(11),
+    makeUnevenRoadSurface(110, 4, 220, 18, sidewalk, 133, .24).translateZ(-11),
+    makeUnevenRoadSurface(110, 4, 220, 18, sidewalk, 139, .24).translateZ(11)
+  );
   // Raised curb stones separate the road from the pavement and catch the neon
   // highlights, which reads much more like a real street than a flat slab edge.
   const curbMat = detailedSurface('#8a8b83','concrete',15,.7,.04);
