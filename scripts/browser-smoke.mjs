@@ -506,7 +506,7 @@ try {
   if (bossReview.length !== 6 || bossReview.some(b => !b.finite || b.meshes < 30)) throw new Error('Six-boss model geometry validation failed: ' + JSON.stringify(bossReview));
   console.log('PASS: six distinct boss models have finite geometry and individual in-engine screenshots: ' + JSON.stringify(bossReview));
   await page.evaluate(() => { const {game}=window.__NEON_STREETS_TEST__; if(game.fpWeapon) game.fpWeapon.visible=true; });
-  const bossSystems = await page.evaluate(() => {
+  const bossSystems = await page.evaluate(async () => {
     const { game } = window.__NEON_STREETS_TEST__;
     const selected = [];
     for (let cycle = 0; cycle < 6; cycle++) {
@@ -518,6 +518,9 @@ try {
       };
       game.spawnEncounter.call(fake);
     }
+    // spawnEncounter creates boss waves asynchronously after a rendered frame.
+    // Wait for those scheduled frames before asserting the A-F sequence.
+    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
     const rewardState = { coreInventory: [], saveCampaign() {}, onCore() {}, onToast() {} };
     for (let type = 0; type < 6; type++) game.awardCore.call(rewardState, type);
     const originalBolt = game.fireBossBolt, originalPulse = game.bossAreaPulse, attacks = [];
