@@ -484,7 +484,9 @@ function makeOtherBoss(scene,type){
  };
  const eyes=eyeMats[type]||glow;
  if(type===1){
-  plate(.54,.48,.105,trim,[0,2.43,-.392],[0,0,0]);
+  plate(.54,.48,.105,dark,[0,2.43,-.392],[0,0,0]);
+  orb(.31,dark,[0,2.72,.015],[1.12,.44,.92]);
+  for(const side of [-1,1]){const hairLock=new THREE.CatmullRomCurve3([new THREE.Vector3(side*.22,2.74,.12),new THREE.Vector3(side*.34,2.54,.3),new THREE.Vector3(side*.42,2.24,.42),new THREE.Vector3(side*.58,1.88,.52)]);part(new THREE.TubeGeometry(hairLock,26,.052,9,false),dark,[0,0,0]);}
   for(const side of [-1,1]){
    part(new THREE.SphereGeometry(.083,20,14),eyeSocket,[side*.14,2.52,-.465],[1,.78,.48]);
    part(new THREE.SphereGeometry(.046,18,12),eyes,[side*.14,2.52,-.495],[1,.8,.42]);
