@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { Reflector } from 'three/addons/objects/Reflector.js';
 import {EnvironmentSystem} from './environment.js';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
@@ -145,6 +146,47 @@ function box(w, h, d, material, x, y, z, group) {
   transform.position.set(x, y, z);
   transform.updateMatrix();
   batch.matrices.push(transform.matrix.clone());
+}
+
+function makeUnevenRoadSurface(width, depth, segmentsX, segmentsZ, material, seed=1) {
+  const geometry = new THREE.PlaneGeometry(width, depth, segmentsX, segmentsZ);
+  const position = geometry.attributes.position;
+  const pits = [];
+  let state = (seed >>> 0) || 1;
+  const rand = () => { state = (state * 1664525 + 1013904223) >>> 0; return state / 4294967296; };
+  for (let i = 0; i < 13; i++) pits.push({
+    x: (rand() - .5) * width * .78,
+    z: (rand() - .5) * depth * .82,
+    rx: .42 + rand() * .78,
+    rz: .48 + rand() * .95,
+    depth: .022 + rand() * .032
+  });
+  for (let i = 0; i < position.count; i++) {
+    const x = position.getX(i), z = -position.getY(i);
+    let h = .008 * Math.sin(x * .34 + seed) * Math.sin(z * .23 - seed * .7)
+          + .005 * Math.sin(x * .81 + z * .29) * Math.cos(z * .53);
+    for (const pit of pits) {
+      const dx = (x - pit.x) / pit.rx, dz = (z - pit.z) / pit.rz;
+      const r2 = dx * dx + dz * dz;
+      if (r2 < 8) {
+        const bowl = Math.exp(-r2 * 1.25);
+        const rim = Math.exp(-Math.pow(Math.sqrt(r2) - 1.12, 2) * 8);
+        h -= pit.depth * bowl;
+        h += .006 * rim;
+      }
+    }
+    position.setZ(i, h);
+  }
+  geometry.computeVertexNormals();
+  geometry.computeBoundingSphere();
+  const surface = new THREE.Mesh(geometry, material);
+  surface.rotation.x = -Math.PI / 2;
+  surface.position.y = .066;
+  surface.receiveShadow = true;
+  surface.castShadow = false;
+  surface.frustumCulled = true;
+  surface.userData.terrainDetail = 'subtle-potholes';
+  return surface;
 }
 function flushBoxBatches(group) {
   const batches = batchesByGroup.get(group);
@@ -882,6 +924,13 @@ export async function createWorld(onProgress = () => {}) {
   const sidewalk = detailedSurface('#6e716d','concrete',12,.7,.06);const lane = detailedSurface('#c2bda8','concrete',13,.82,.02);
   box(120, .35, 120, asphalt, 0, -.2, 0, city);
   box(18, .16, 110, asphalt, 0, -.015, 0, city); box(110, .16, 18, asphalt, 0, -.01, 0, city);
+  // The asphalt top is a real, gently displaced mesh: shallow irregular bowls,
+  // worn crowns and soft edges break the perfectly planar road without affecting
+  // the collision plane or creating noticeable bumps underfoot.
+  city.add(
+    makeUnevenRoadSurface(18, 110, 56, 320, asphalt, 37),
+    makeUnevenRoadSurface(110, 18, 320, 56, asphalt, 83)
+  );
   box(4, .17, 110, sidewalk, -11, -.005, 0, city); box(4, .17, 110, sidewalk, 11, -.005, 0, city);
   box(110, .17, 4, sidewalk, 0, -.005, -11, city); box(110, .17, 4, sidewalk, 0, -.005, 11, city);
   // Raised curb stones separate the road from the pavement and catch the neon
@@ -903,6 +952,26 @@ export async function createWorld(onProgress = () => {}) {
   const puddles = [[-3.4,-6.2,1.7,1.05,.4],[4.2,-3.1,1.25,.8,-.7],[-5.6,2.8,2.1,1.2,.2],[2.9,5.4,1.45,.9,1.1],[-1.8,8.2,1.8,.7,-.3],[7.9,-7.4,1.5,1.1,.9],[-8,7,1.3,.85,-.9],[.8,1.6,1.1,.6,.3]];
   const puddleMeshes = [];
   for (const [px, pz, sx, sz, rot] of puddles) {
+    if (px === -3.4 && pz === -6.2) {
+      // One hero puddle uses a true planar reflection. A single 512px target
+      // keeps the mirror effect affordable while the smaller puddles stay on
+      // the lightweight PBR path.
+      const mirrorWater = new Reflector(new THREE.PlaneGeometry(2, 2), {
+        clipBias: .003,
+        textureWidth: 512,
+        textureHeight: 512,
+        color: new THREE.Color('#8da5b4')
+      });
+      mirrorWater.rotation.x = -Math.PI / 2;
+      mirrorWater.rotation.z = rot;
+      mirrorWater.position.set(px, .084, pz);
+      mirrorWater.scale.set(sx, sz, 1);
+      mirrorWater.renderOrder = 1;
+      mirrorWater.userData.mirrorWater = true;
+      city.add(mirrorWater);
+      puddleMeshes.push(mirrorWater);
+      continue;
+    }
     const puddle = new THREE.Mesh(new THREE.CircleGeometry(1, 28), puddleMaterial);
     puddle.rotation.x = -Math.PI / 2;
     puddle.rotation.z = rot;
