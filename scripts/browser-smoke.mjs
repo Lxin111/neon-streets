@@ -35,11 +35,46 @@ try {
       kind: game.realisticAssetKind || null,
       scanned: game.enemies.filter(e => !e.dead && e.model?.visualRoot).length,
       enemies: game.enemies.filter(e => !e.dead).length,
-      fallback: game.enemies.filter(e => !e.dead && !e.model?.visualRoot).length
+      fallback: game.enemies.filter(e => !e.dead && !e.model?.visualRoot).length,
+      animationReady: game.enemies.filter(e => !e.dead && !e.elite && !e.boss).every(e => e.model?.animationReady),
+      rigs: game.enemies.filter(e => !e.dead && !e.elite && !e.boss).map(e => e.model?.animationDiagnostics || null)
     };
   });
   console.log('SCAN: ' + JSON.stringify(scanReady));
   if (!scanReady.asset || scanReady.scanned < 1) throw new Error('Photogrammetry character scan was not attached before HUD reveal: ' + JSON.stringify(scanReady));
+  if (!scanReady.animationReady) throw new Error('Photogrammetry skeleton mapping or animation initialization is incomplete: ' + JSON.stringify(scanReady.rigs));
+  const animationCloneCheck = await page.evaluate(() => {
+    const { game } = window.__NEON_STREETS_TEST__;
+    const scanned = game.enemies.filter(e => !e.dead && !e.elite && !e.boss && e.model.visualRoot);
+    const first = scanned[0]?.model, second = scanned[1]?.model;
+    const firstSkin = []; first?.visualRoot?.traverse(o => { if (o.isSkinnedMesh) firstSkin.push(o.skeleton); });
+    const secondSkin = []; second?.visualRoot?.traverse(o => { if (o.isSkinnedMesh) secondSkin.push(o.skeleton); });
+    const rig = first;
+    const walk = rig?.actions?.['brisk walk'];
+    const before = walk?.time ?? 0;
+    if (walk && rig.mixer) {
+      rig.activeAction?.stop();
+      walk.reset().play(); walk.paused = false; walk.timeScale = 1;
+      rig.mixer.update(.2);
+    }
+    const after = walk?.time ?? 0;
+    const result = {
+      enemies: scanned.length,
+      distinctSkeletons: firstSkin.length > 0 && secondSkin.length > 0 && firstSkin[0] !== secondSkin[0],
+      independentBones: !!first?.bones?.upperarmR && !!second?.bones?.upperarmR && first.bones.upperarmR !== second.bones.upperarmR,
+      walkTimeAdvanced: after > before + .05,
+      clipDuration: walk?.getClip?.().duration || 0,
+      trackCount: walk?.getClip?.().tracks?.length || 0
+    };
+    if (rig?.actions?.idle && rig.mixer) {
+      walk?.stop(); const idle = rig.actions.idle; idle.reset().play(); idle.timeScale = 0; idle.time = .08; rig.activeAction = idle; rig.mixer.update(0);
+    }
+    return result;
+  });
+  console.log('SCAN ANIMATION: ' + JSON.stringify(animationCloneCheck));
+  if (!animationCloneCheck.distinctSkeletons || !animationCloneCheck.independentBones || !animationCloneCheck.walkTimeAdvanced || animationCloneCheck.trackCount < 1) {
+    throw new Error('Scanned character clone/animation verification failed: ' + JSON.stringify(animationCloneCheck));
+  }
   await page.screenshot({ path: 'artifacts/desktop-start.png', timeout: 60000 });
   await page.evaluate(() => window.__NEON_STREETS_TEST__.game.attack());
   await page.waitForTimeout(90);
