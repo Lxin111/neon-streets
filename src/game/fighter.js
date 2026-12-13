@@ -532,6 +532,18 @@ function makeOtherBoss(scene,type){
  // Head, crown/helmet and silhouette-defining facial structures.
  const headProfile=type===1?[[-.34,.22,.2],[-.24,.3,.25],[-.08,.34,.28],[.12,.32,.27],[.29,.25,.22],[.38,.12,.13]]:type===2?[[-.36,.28,.24],[-.22,.4,.34],[0,.49,.39],[.2,.43,.35],[.34,.3,.26],[.4,.16,.15]]:type===4?[[-.34,.24,.22],[-.2,.34,.28],[0,.39,.31],[.18,.36,.29],[.32,.27,.23],[.39,.14,.14]]:[[-.34,.25,.22],[-.2,.34,.29],[0,.4,.33],[.18,.37,.3],[.32,.28,.24],[.4,.15,.15]];
  const head=part(organicGeometry(headProfile,36),base,[0,2.48,-.05]);
+ // Facial materials are initialized before the Mech Commander visor branch
+ // consumes them. Their former declaration below the branch triggered a
+ // temporal-dead-zone ReferenceError during Boss D construction.
+ const eyeSocket=mat('#090d14',.42,.38);
+ const eyeMats={
+  1:new THREE.MeshStandardMaterial({color:'#ffd5db',emissive:'#ff264c',emissiveIntensity:1.7,metalness:.28,roughness:.18}),
+  2:new THREE.MeshStandardMaterial({color:'#ffc0c6',emissive:'#ff304f',emissiveIntensity:1.8,metalness:.1,roughness:.3}),
+  3:new THREE.MeshStandardMaterial({color:'#ffca7a',emissive:'#ff8731',emissiveIntensity:1.65,metalness:.45,roughness:.2}),
+  4:new THREE.MeshStandardMaterial({color:'#ffb0c9',emissive:'#ff1d64',emissiveIntensity:2,metalness:.25,roughness:.18}),
+  5:new THREE.MeshStandardMaterial({color:'#c6f4ff',emissive:'#65d9ff',emissiveIntensity:1.35,metalness:.65,roughness:.2})
+ };
+ const eyes=eyeMats[type]||glow;
  if(type===1){
   for(const side of [-1,1]){part(new THREE.ConeGeometry(.14,.9,8),trim,[side*.35,3.03,.02],[1,1,1],[0,0,-side*.32]);part(new THREE.TorusGeometry(.48,.045,8,32),glow,[0,2.8,-.02],[1,.72,1],[Math.PI/2,0,0]);}
   part(new THREE.ConeGeometry(.08,.8,8),glow,[0,3.35,-.02],[1,1,1],[0,0,Math.PI]);
@@ -604,16 +616,6 @@ function makeOtherBoss(scene,type){
    for(let i=0;i<4;i++)plate(.09,.065,.045,glow,[side*(.28+i*.14),1.72,-.82],[0,0,0]);
   }
  }
- // Distinct facial construction keeps every boss readable at combat distance.
- const eyeSocket=mat('#090d14',.42,.38);
- const eyeMats={
-  1:new THREE.MeshStandardMaterial({color:'#ffd5db',emissive:'#ff264c',emissiveIntensity:1.7,metalness:.28,roughness:.18}),
-  2:new THREE.MeshStandardMaterial({color:'#ffc0c6',emissive:'#ff304f',emissiveIntensity:1.8,metalness:.1,roughness:.3}),
-  3:new THREE.MeshStandardMaterial({color:'#ffca7a',emissive:'#ff8731',emissiveIntensity:1.65,metalness:.45,roughness:.2}),
-  4:new THREE.MeshStandardMaterial({color:'#ffb0c9',emissive:'#ff1d64',emissiveIntensity:2,metalness:.25,roughness:.18}),
-  5:new THREE.MeshStandardMaterial({color:'#c6f4ff',emissive:'#65d9ff',emissiveIntensity:1.35,metalness:.65,roughness:.2})
- };
- const eyes=eyeMats[type]||glow;
  if(type===1){
   plate(.54,.48,.105,dark,[0,2.43,-.392],[0,0,0]);
   orb(.31,dark,[0,2.72,.015],[1.12,.44,.92]);
