@@ -981,11 +981,12 @@ export async function createWorld(onProgress = () => {}) {
   // 2048 over an 84 m play volume keeps crisp contact shadows for the fighter
   // while halving the shadow fill cost compared with the old 3072² map.
   sun.shadow.mapSize.set(2048,2048);
-  sun.shadow.camera.near=1;sun.shadow.camera.far=150;
-  sun.shadow.normalBias=.035;
+  sun.shadow.camera.near=1;sun.shadow.camera.far=120;
+  sun.shadow.radius=2.2;
+  sun.shadow.normalBias=.028;
   sun.shadow.camera.left = -42; sun.shadow.camera.right = 42;
   sun.shadow.camera.top = 42; sun.shadow.camera.bottom = -42;
-  sun.shadow.bias = -.00025; scene.add(sun);
+  sun.shadow.bias = -.00018; scene.add(sun);
   const city = new THREE.Group(); scene.add(city);
   const cyanLight=new THREE.PointLight('#12cfff',38,42,2);cyanLight.position.set(-7,5,-9);city.add(cyanLight);
   const pinkLight=new THREE.PointLight('#ff319c',34,38,2);pinkLight.position.set(8,5,8);city.add(pinkLight);
