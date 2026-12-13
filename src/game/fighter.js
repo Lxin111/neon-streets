@@ -653,10 +653,6 @@ function makeOtherBoss(scene,type){
  // Back-mounted fins, power conduits, runes and small surface greebles.
  for(let i=0;i<4;i++){const y=1.15+i*.27;plate(type===3? .16:.12,.2,.58,i%2?dark:trim,[((i%2)?1:-1)*.28,y,.52],[0,0,(i%2)?.22:-.22]);}
  for(const side of [-1,1]){plate(.07,.54,.08,glow,[side*.48,1.55,-.79]);for(let i=0;i<4;i++)part(new THREE.SphereGeometry(.035,8,6),trim,[side*.57,1.2+i*.23,-.42]);}
- if(type===3){
-  // Commander's shoulder-mounted paired energy cannons.
-  for(const side of [-1,1]){part(new THREE.CylinderGeometry(.16,.22,.9,12),dark,[side*.92,2.34,.18],[1,1,1],[Math.PI/2,0,0]);part(new THREE.TorusGeometry(.17,.04,8,18),glow,[side*.92,2.34,-.29],[1,1,1],[Math.PI/2,0,0]);}
- }
  if(type===5){
   // Back-mounted scabbard plus a second greatsword locked into the right gauntlet.
   const sword=new THREE.Group();sword.position.set(.55,1.45,.48);sword.rotation.z=-.18;root.add(sword);
