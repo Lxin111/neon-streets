@@ -5,6 +5,9 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
+concurrency:
+  group: browser-smoke
+  cancel-in-progress: true
 jobs:
   browser-smoke:
     runs-on: ubuntu-latest
