@@ -533,12 +533,13 @@ function makeOtherBoss(scene,type){
   // Black-red split mantle with torn pointed ends.
   const clothPoints=[[-.26,.18],[.02,.24],[.19,-.34],[.24,-1.18],[.07,-1.04],[-.07,-.78],[-.22,-1.22],[-.25,-.48]];
   for(const side of [-1,1]){
-   capePanel(clothPoints.map(([x,y])=>[x*side,y]),dark,[side*.31,1.62,.53],[0,side*.12,side*.1]);
-   capePanel([[-.055,.08],[.055,.08],[.11,-.56],[.04,-.96],[-.04,-.72]].map(([x,y])=>[x*side,y]),trim,[side*.31,1.62,.50],[0,side*.12,side*.1]);
+   const mantle=capePanel(clothPoints.map(([x,y])=>[x*side,y]),dark,[side*.31,1.62,.53],[0,side*.12,side*.1]);
+   const redTail=capePanel([[-.055,.08],[.055,.08],[.11,-.56],[.04,-.96],[-.04,-.72]].map(([x,y])=>[x*side,y]),trim,[side*.31,1.62,.50],[0,side*.12,side*.1]);
+   root.userData.capePanels??=[];root.userData.capePanels.push(mantle,redTail);
    const hairCurve=new THREE.CatmullRomCurve3([new THREE.Vector3(side*.15,2.72,-.02),new THREE.Vector3(side*.27,2.54,.22),new THREE.Vector3(side*.35,2.22,.34),new THREE.Vector3(side*.48,1.94,.4)]);
    part(new THREE.TubeGeometry(hairCurve,28,.075,10,false),dark,[0,0,0],null,null,root);
   }
-  capePanel([[-.16,.2],[.16,.2],[.22,-.55],[.06,-1.28],[-.02,-1.02],[-.18,-1.36]],dark,[0,1.32,.62],[0,0,0]);
+  const centralMantle=capePanel([[-.16,.2],[.16,.2],[.22,-.55],[.06,-1.28],[-.02,-1.02],[-.18,-1.36]],dark,[0,1.32,.62],[0,0,0]);root.userData.capePanels.push(centralMantle);
   const redEdge=new THREE.CatmullRomCurve3([new THREE.Vector3(-.42,1.55,.52),new THREE.Vector3(-.36,1.05,.58),new THREE.Vector3(-.25,.55,.6),new THREE.Vector3(-.22,.35,.61)]);
   part(new THREE.TubeGeometry(redEdge,22,.012,6,false),glow,[0,0,0],null,null,root);
  }
@@ -562,7 +563,7 @@ function makeOtherBoss(scene,type){
  if(type===3){
   // Twin shoulder cannons with open muzzles, segmented heat collars and a power backpack.
   for(const side of [-1,1]){
-   const barrel=new THREE.Group();barrel.position.set(side*.96,2.34,-.32);barrel.rotation.x=Math.PI/2;root.add(barrel);
+   const barrel=new THREE.Group();barrel.position.set(side*.96,2.34,-.32);barrel.rotation.x=Math.PI/2;barrel.userData.restZ=barrel.position.z;root.add(barrel);root.userData.shoulderCannons??=[];root.userData.shoulderCannons.push(barrel);
    part(new THREE.CylinderGeometry(.145,.18,.86,16),dark,[0,0,-.18],null,null,barrel);
    part(new THREE.CylinderGeometry(.105,.105,.05,16),glow,[0,0,-.62],null,null,barrel);
    part(new THREE.CylinderGeometry(.072,.072,.055,16),dark,[0,0,-.65],null,null,barrel);
@@ -580,7 +581,7 @@ function makeOtherBoss(scene,type){
   const crystal=new THREE.MeshStandardMaterial({color:'#8446df',emissive:'#581bb7',emissiveIntensity:1.1,metalness:.55,roughness:.18,transparent:true,opacity:.9});
   const crystalEdge=new THREE.MeshStandardMaterial({color:'#d28aff',emissive:'#9a38ff',emissiveIntensity:1.8,metalness:.5,roughness:.16});
   for(const side of [-1,1])for(let i=0;i<4;i++){
-   const wing=new THREE.Group();wing.position.set(side*(.38+i*.14),1.68,.48+i*.035);wing.rotation.z=-side*(.34+i*.16);wing.rotation.x=side*.12;root.add(wing);
+   const wing=new THREE.Group();wing.position.set(side*(.38+i*.14),1.68,.48+i*.035);wing.rotation.z=-side*(.34+i*.16);wing.rotation.x=side*.12;wing.userData.restZ=wing.rotation.z;root.add(wing);root.userData.crystalWings??=[];root.userData.crystalWings.push(wing);
    const length=1.15-i*.14,width=.32-i*.035;
    const points=[[-width*.5,-.08],[width*.42,-.12],[width*.2,length*.58],[0,length],[-width*.26,length*.62]];
    capePanel(points,crystal,[0,0,0],[0,0,0],wing);
@@ -597,7 +598,7 @@ function makeOtherBoss(scene,type){
    for(let i=0;i<3;i++)part(new THREE.ConeGeometry(.12,.5,7),trim,[side*(.66+i*.18),2.25-i*.06,-.05],[1,1,1],[0,0,-side*.75]);
    plate(.31,.62,.09,dark,[side*.31,.54,-.29],[0,0,side*.06]);
   }
-  capePanel([[-.32,.32],[.32,.32],[.3,-.45],[.18,-1.46],[.03,-1.18],[-.19,-1.48],[-.32,-.7]],dark,[0,1.03,.55],[0,0,0]);
+  root.userData.capePanels??=[];root.userData.capePanels.push(capePanel([[-.32,.32],[.32,.32],[.3,-.45],[.18,-1.46],[.03,-1.18],[-.19,-1.48],[-.32,-.7]],dark,[0,1.03,.55],[0,0,0]));
   plate(.96,.42,.14,trim,[0,1.73,-.81]);
   plate(.74,.23,.09,dark,[0,1.72,-.91]);
   for(let i=0;i<6;i++)part(new THREE.CylinderGeometry(.018,.018,.11,8),glow,[(i-2.5)*.12,1.72,-.98],[1,1,1],[Math.PI/2,0,0]);
@@ -1556,6 +1557,9 @@ initMinimap(){
   if(e.spider&&rig.legs)for(const leg of rig.legs){const a=leg.userData.phase||0;leg.rotation.z=Math.sin(phase*4+a)*.13;leg.rotation.x=Math.cos(phase*4+a)*.08;}
   if(e.bossType===1){const sweep=Math.sin(phase*2.4)*.12;if(rig.armL)rig.armL.rotation.z=THREE.MathUtils.damp(rig.armL.rotation.z,-.18+sweep,3,dt);if(rig.armR)rig.armR.rotation.z=THREE.MathUtils.damp(rig.armR.rotation.z,.18-sweep,3,dt);}
   if(e.bossType===2&&root.userData.mutantTail){const tail=root.userData.mutantTail;tail.rotation.x=THREE.MathUtils.damp(tail.rotation.x,Math.sin(phase*2.1)*.12,3,dt);tail.rotation.y=THREE.MathUtils.damp(tail.rotation.y,Math.sin(phase*1.4)*.16,3,dt);}
+  if((e.bossType===1||e.bossType===5)&&root.userData.capePanels){for(let i=0;i<root.userData.capePanels.length;i++){const panel=root.userData.capePanels[i],swing=Math.sin(phase*1.65+i*.7)*.055;panel.rotation.z=THREE.MathUtils.damp(panel.rotation.z,swing,2.6,dt);}}
+  if(e.bossType===4&&root.userData.crystalWings){for(let i=0;i<root.userData.crystalWings.length;i++){const wing=root.userData.crystalWings[i];wing.rotation.z=THREE.MathUtils.damp(wing.rotation.z,wing.userData.restZ+Math.sin(phase*1.9+i*.45)*.07,3,dt);}}
+  if(e.bossType===3&&root.userData.shoulderCannons){for(let i=0;i<root.userData.shoulderCannons.length;i++){const cannon=root.userData.shoulderCannons[i],recoil=e.volleyWindup>0?Math.sin((.58-e.volleyWindup)*8)*.05:0;cannon.position.z=THREE.MathUtils.damp(cannon.position.z,cannon.userData.restZ+recoil,5,dt);}}
   e.weakpointOpen=false;const cadence=e.enraged?.72:1;
   if(e.bossType===0){
    if(e.stompTime>0){e.stompTime=Math.max(0,e.stompTime-dt);const elapsed=1.22-e.stompTime,lift=elapsed<.48?THREE.MathUtils.smoothstep(elapsed,0,.48):elapsed<.72?1-THREE.MathUtils.smoothstep(elapsed,.48,.72):0,leg=rig.legR||rig.legL,other=rig.legL;e.weakpointOpen=elapsed<.7;if(leg)leg.rotation.x=-1.05*lift;if(other&&other!==leg)other.rotation.x=.18*lift;if(elapsed>=.7&&!e.stompHit){e.stompHit=true;this.hulkStomp(e);}if(e.stompTime===0){if(leg)leg.rotation.x=0;if(other&&other!==leg)other.rotation.x=0;}}
