@@ -935,11 +935,16 @@ export async function createWorld(onProgress = () => {}) {
   box(110, .17, 4, sidewalk, 0, -.005, -11, city); box(110, .17, 4, sidewalk, 0, -.005, 11, city);
   // Sidewalks receive a much softer displacement than the road: barely visible
   // slab settlement and worn patches, with no sharp lips that could catch feet.
+  const sidewalkSurface = (width, depth, sx, sz, seed, x, z) => {
+    const surface = makeUnevenRoadSurface(width, depth, sx, sz, sidewalk, seed, .24);
+    surface.position.set(x, .081, z);
+    return surface;
+  };
   city.add(
-    makeUnevenRoadSurface(4, 110, 18, 220, sidewalk, 121, .24).translateX(-11),
-    makeUnevenRoadSurface(4, 110, 18, 220, sidewalk, 127, .24).translateX(11),
-    makeUnevenRoadSurface(110, 4, 220, 18, sidewalk, 133, .24).translateZ(-11),
-    makeUnevenRoadSurface(110, 4, 220, 18, sidewalk, 139, .24).translateZ(11)
+    sidewalkSurface(4, 110, 18, 220, 121, -11, 0),
+    sidewalkSurface(4, 110, 18, 220, 127, 11, 0),
+    sidewalkSurface(110, 4, 220, 18, 133, 0, -11),
+    sidewalkSurface(110, 4, 220, 18, 139, 0, 11)
   );
   // Raised curb stones separate the road from the pavement and catch the neon
   // highlights, which reads much more like a real street than a flat slab edge.
