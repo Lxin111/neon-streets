@@ -1462,6 +1462,13 @@ export class FighterGame{
  }
  buildScannedGear(enemy,rig,group){
   const look=rig.look,root=rig.root,fabricBump=gearFabricBump();
+  // ExtrudeGeometry in the scan gear kit can omit morphAttributes; Three.js
+  // Mesh.updateMorphTargets expects an object even when there are no morphs.
+  const gearMesh=(geometry,material)=>{
+   if(!geometry)throw new Error('Scanned gear received empty geometry');
+   geometry.morphAttributes??={};
+   return new THREE.Mesh(geometry,material);
+  };
   const cloth=new THREE.MeshStandardMaterial({color:look.cloth,roughness:.94,metalness:.03,bumpMap:fabricBump,bumpScale:.014});
   const canvas=new THREE.MeshStandardMaterial({color:'#4b4a3f',roughness:.96,metalness:.02,bumpMap:fabricBump,bumpScale:.02});
   const leather=new THREE.MeshStandardMaterial({color:'#15171a',roughness:.78,metalness:.06,bumpMap:fabricBump,bumpScale:.007});
@@ -1473,7 +1480,7 @@ export class FighterGame{
    const bevel=Math.min(.028,depth*.22);
    const geometry=new THREE.ExtrudeGeometry(shape,{depth,steps:1,bevelEnabled:true,bevelSegments:3,bevelSize:bevel,bevelThickness:bevel,curveSegments:2});
    geometry.translate(0,0,-depth*.5);geometry.computeVertexNormals();
-   const mesh=bossMesh(geometry,material);
+   const mesh=gearMesh(geometry,material);
    mesh.position.set(...position);mesh.rotation.set(...rotation);mesh.castShadow=true;mesh.receiveShadow=true;root.add(mesh);
    return mesh;
   };
