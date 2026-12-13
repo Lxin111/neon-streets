@@ -921,6 +921,27 @@ function makeOtherBoss(scene,type){
   part(new THREE.SphereGeometry(.19,18,12),type===1?dark:base,[0,-.79,-.36],[type===1?.78:1.12,.52,1.45],null,leg);
   part(new THREE.BoxGeometry(type===1?.2:.3,.045,type===1?.34:.43),armorEdge,[0,-.91,-.27],null,null,leg);
   part(new THREE.TorusGeometry(.135,.018,6,18),dark,[0,-.73,-.28],[1,1,.72],[Math.PI/2,0,0],leg);
+  // Precision boot construction: ankle seal, layered toe cap, heel guard
+  // and shallow tread blocks give the lower silhouette real footwear structure.
+  part(new THREE.TorusGeometry(type===1?.12:.155,.022,7,20),dark,
+   [0,-.57,-.035],[1,1,.78],[Math.PI/2,0,0],leg);
+  part(new THREE.TorusGeometry(type===1?.105:.137,.012,6,18),armorEdge,
+   [0,-.59,-.052],[1,1,.78],[Math.PI/2,0,0],leg);
+  part(new THREE.SphereGeometry(.155,18,12),type===1?dark:trim,
+   [0,-.765,-.49],[type===1?.82:1.05,.56,.48],null,leg);
+  plate(type===1?.19:.27,.105,.045,type===3?glow:armorEdge,
+   [0,-.765,-.51],[.08,0,0]);
+  plate(.19,.16,.055,dark,[0,-.79,.16],[0,0,0]);
+  for(let tread=0;tread<4;tread++){
+   const z=-.34+tread*.13;
+   const lug=part(new THREE.BoxGeometry(type===1?.16:.22,.022,.045),dark,
+    [0,-.91,z],null,null,leg);
+   lug.castShadow=false;
+  }
+  for(const sideX of [-1,1]){
+   part(new THREE.SphereGeometry(.018,8,6),glow,
+    [sideX*(type===1?.105:.14),-.765,-.535],[1,1,.45],null,leg);
+  }
   // Layered thigh and shin guards add a readable front-to-back leg profile.
   const thighW=type===1?.19:type===2?.29:type===4?.25:.27;
   plate(thighW,.34,.105,type===2?base:trim,[0,-.27,-.205],[type===2?-.12:0,0,0]);
