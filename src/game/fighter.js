@@ -558,6 +558,39 @@ function makeOtherBoss(scene,type){
  // A subtle lower-jaw rim gives the face a readable transition into the neck.
  const jawRim=part(new THREE.CapsuleGeometry(.018,.31,3,8),trim,[0,2.13,-.445],[1,.8,.7],[0,0,Math.PI/2]);
  jawRim.castShadow=false;
+ // Layered shoulder assemblies: a contoured pauldron, overlapping rim and
+ // inset fasteners make the shoulder-to-arm transition read as constructed armor.
+ for(const side of [-1,1]){
+  const shoulderX=side*(type===2? .76:.72);
+  const shoulder=part(new THREE.SphereGeometry(1,24,16),type===2?dark:trim,
+   [shoulderX,1.91,-.035],[type===2?.43:.39,type===2?.31:.34,.34]);
+  shoulder.rotation.z=-side*.16;
+  const shoulderCap=part(new THREE.SphereGeometry(1,20,14),type===2?base:dark,
+   [shoulderX,2.02,-.235],[.31,.19,.105]);
+  shoulderCap.rotation.z=-side*.13;
+  const rimCurve=new THREE.CatmullRomCurve3([
+   new THREE.Vector3(shoulderX-side*.29,1.98,-.255),
+   new THREE.Vector3(shoulderX-side*.17,1.82,-.31),
+   new THREE.Vector3(shoulderX+side*.08,1.78,-.31),
+   new THREE.Vector3(shoulderX+side*.27,1.9,-.25)
+  ]);
+  part(new THREE.TubeGeometry(rimCurve,22,.018,7,false),type===2?trim:glow,[0,0,0]);
+  for(let k=0;k<3;k++){
+   const rivet=part(new THREE.SphereGeometry(.027,10,8),type===2?glow:trim,
+    [shoulderX+side*(k-1)*.16,1.94+(k===1?.1:0),-.337],[1,1,.48]);
+   rivet.castShadow=false;
+  }
+  // Elbow coupler and forearm vambrace are separate pieces, preserving a
+  // visible joint gap instead of one uninterrupted tube-like limb.
+  part(new THREE.SphereGeometry(.155,16,12),dark,[side*.56,1.22,-.025],[1,.92,.82]);
+  const forearm=part(new THREE.CapsuleGeometry(.135,.43,5,12),type===2?base:trim,
+   [side*.57,.91,-.045],[1,1,.82],[0,0,side*.08]);
+  const vambrace=plate(.25,.39,.09,type===2?dark:base,
+   [side*.57,.94,-.166],[0,0,side*.08]);
+  for(let k=0;k<2;k++)part(new THREE.SphereGeometry(.022,8,6),glow,
+   [side*(.57+(k-.5)*.13),.94,-.22],[1,1,.5]);
+  forearm.castShadow=true;vambrace.castShadow=true;
+ }
  // Long silhouette pieces from the concept sheet: cloth, crystal, and armor extensions.
  if(type===1){
   // Black-red split mantle with torn pointed ends.
