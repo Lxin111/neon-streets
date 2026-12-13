@@ -421,7 +421,7 @@ function makeOtherBoss(scene,type){
   const geo=new THREE.ExtrudeGeometry(shape,{depth:.035,bevelEnabled:true,bevelSegments:2,bevelSize:.012,bevelThickness:.01,steps:1});geo.translate(0,0,-.0175);
   const m=part(geo,material,pos,null,rot,parent);m.material.side=THREE.DoubleSide;m.userData.restRotationZ=rot?.[2]??0;return m;
  };
- const body=orb(type===2?.86:.82,base,[0,1.43,0],type===2?[1.04,.96,.9]:type===1?[.69,1.34,.63]:[1,1.08,.78]);
+ const body=type===2?part(organicGeometry([[.56,.38,.32],[.72,.54,.42],[1.0,.78,.52],[1.28,.82,.58],[1.56,.7,.52],[1.82,.94,.66],[2.05,.72,.5],[2.18,.42,.34]],36),base,[0,0,0]):orb(.82,base,[0,1.43,0],type===1?[.69,1.34,.63]:[1,1.08,.78]);
  const chest=plate(type===1?.78:type===2?1.42:type===3?1.5:type===4?1.12:1.28,.72,.26,trim,[0,1.68,-.66],[.04,0,0]);
  const core=orb(type===1?.12:type===4?.31:.2,glow,[0,1.62,-.82],[1,1.15,.42]);
  // Head, crown/helmet and silhouette-defining facial structures.
