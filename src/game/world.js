@@ -21,6 +21,65 @@ const geometryCache = new Map();
 // Boxes are collected and emitted as InstancedMesh batches to avoid thousands of draw calls.
 const batchesByGroup = new WeakMap();
 let pbrTextureSets = {};
+function weatheredPbrDiffuse(sourceTexture, kind) {
+  const source = sourceTexture?.image;
+  if (!source) return sourceTexture;
+  const width = Math.min(2048, source.width || source.naturalWidth || 1024);
+  const height = Math.min(2048, source.height || source.naturalHeight || 1024);
+  const canvas = document.createElement('canvas');
+  canvas.width = width; canvas.height = height;
+  const ctx = canvas.getContext('2d');
+  ctx.drawImage(source, 0, 0, width, height);
+  let state = kind.split('').reduce((n, ch) => (n * 33 + ch.charCodeAt(0)) >>> 0, 17);
+  const rand = () => { state = (state * 1664525 + 1013904223) >>> 0; return state / 4294967296; };
+  if (kind === 'asphalt') {
+    ctx.globalCompositeOperation = 'multiply';
+    for (let i = 0; i < 26; i++) {
+      const x = rand() * width, y = rand() * height, rx = width * (.012 + rand() * .035), ry = height * (.006 + rand() * .018);
+      const stain = ctx.createRadialGradient(x, y, 1, x, y, Math.max(rx, ry));
+      stain.addColorStop(0, 'rgba(48,54,58,.5)'); stain.addColorStop(1, 'rgba(130,138,138,1)');
+      ctx.fillStyle = stain; ctx.beginPath(); ctx.ellipse(x, y, rx, ry, rand() * Math.PI, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.globalCompositeOperation = 'source-over';
+    for (let i = 0; i < 80; i++) {
+      const x = rand() * width, y = rand() * height;
+      ctx.strokeStyle = 'rgba(8,13,17,.12)'; ctx.lineWidth = 1 + rand() * 2;
+      ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + 8 + rand() * 38, y + (rand() - .5) * 3); ctx.stroke();
+    }
+  } else if (kind === 'concrete' || kind === 'brick') {
+    ctx.globalCompositeOperation = 'multiply';
+    const grime = ctx.createLinearGradient(0, 0, 0, height);
+    grime.addColorStop(0, 'rgba(82,91,98,.84)'); grime.addColorStop(.08, 'rgba(180,184,184,.98)');
+    grime.addColorStop(.65, 'rgba(235,235,230,1)'); grime.addColorStop(1, 'rgba(150,158,160,.9)');
+    ctx.fillStyle = grime; ctx.fillRect(0, 0, width, height);
+    for (let i = 0; i < 58; i++) {
+      const x = rand() * width, y = rand() * height, streakW = 2 + rand() * Math.max(3, width * .008), streakH = height * (.035 + rand() * .22);
+      const streak = ctx.createLinearGradient(x, y, x + streakW, y + streakH);
+      streak.addColorStop(0, 'rgba(52,61,67,.22)'); streak.addColorStop(1, 'rgba(52,61,67,0)');
+      ctx.fillStyle = streak; ctx.fillRect(x, y, streakW, streakH);
+    }
+    ctx.globalCompositeOperation = 'source-over';
+    for (let i = 0; i < 100; i++) {
+      const x = rand() * width, y = rand() * height, r = 1 + rand() * 5;
+      ctx.fillStyle = 'rgba(30,38,42,.08)'; ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
+    }
+  } else if (kind === 'metal') {
+    ctx.globalCompositeOperation = 'multiply';
+    for (let i = 0; i < 42; i++) {
+      const x = rand() * width, y = rand() * height, len = 8 + rand() * 75;
+      ctx.strokeStyle = rand() > .5 ? 'rgba(74,43,28,.22)' : 'rgba(18,28,34,.18)';
+      ctx.lineWidth = .5 + rand() * 2; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + len, y + (rand() - .5) * 4); ctx.stroke();
+    }
+  }
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
+  texture.repeat.copy(sourceTexture.repeat);
+  texture.anisotropy = 16;
+  texture.needsUpdate = true;
+  return texture;
+}
+
 async function loadPbrTextureSets(onProgress=()=>{}) {
   try {
     const manifestSignal = typeof AbortSignal !== 'undefined' && AbortSignal.timeout ? AbortSignal.timeout(12000) : undefined;
@@ -75,6 +134,9 @@ async function loadPbrTextureSets(onProgress=()=>{}) {
     for (const [kind, maps] of Object.entries(sets)) {
       const repeatX=kind==='bark'?1.2:kind==='asphalt'?3.4:2.2,repeatY=kind==='bark'?2.8:2.2;
       for (const texture of Object.values(maps)) texture.repeat.set(repeatX, repeatY);
+    }
+    for (const [kind, maps] of Object.entries(sets)) {
+      if (maps.diff) maps.diff = weatheredPbrDiffuse(maps.diff, kind);
     }
     pbrTextureSets = Object.fromEntries(Object.entries(sets).filter(([, maps]) => maps.diff));
     onProgress(5, '真实扫描 PBR 材质已载入…');
