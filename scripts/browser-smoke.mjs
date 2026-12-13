@@ -18,19 +18,30 @@ try {
   browser = await chromium.launch({ headless: true, args: ['--no-sandbox', '--enable-webgl', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--disable-dev-shm-usage'] });
   const context = await browser.newContext({ viewport: { width: 1365, height: 768 } });
   page = await context.newPage();
-  // WebGL screenshots can stall Chromium's software compositor on CI even
-  // after the game has rendered correctly. Keep evidence capture best-effort:
-  // it must never turn a successful runtime check into a failed smoke test.
+  // Capture the actual WebGL game canvas directly. Chromium's full-page
+  // screenshot path waits for fonts and stalls on SwiftShader; the canvas
+  // export is immediate and preserves the rendered in-engine scene.
   const nativeScreenshot = page.screenshot.bind(page);
   page.screenshot = async (options = {}) => {
     try {
-      return await nativeScreenshot({
-        animations: 'disabled',
-        caret: 'hide',
-        ...options,
-        // Call sites may request 60s, but CI capture must stay capped.
-        timeout: Math.min(Number(options.timeout) || 12000, 12000)
+      if (!options.path) {
+        return await nativeScreenshot({ ...options, timeout: 2500 });
+      }
+      const dataUrl = await page.locator('#app canvas:not(#miniMap)').evaluate(canvas => {
+        const state = window.__NEON_STREETS_TEST__;
+        const renderer = state?.world?.renderer;
+        const game = state?.game;
+        if (renderer && game) {
+          if (state.world.composer) state.world.composer.render();
+          else renderer.render(game.scene, game.camera);
+        }
+        return canvas.toDataURL('image/png');
       });
+      const encoded = dataUrl.split(',')[1];
+      if (!encoded) throw new Error('WebGL canvas did not return PNG data.');
+      const bytes = Buffer.from(encoded, 'base64');
+      await writeFile(options.path, bytes);
+      return bytes;
     } catch (error) {
       console.warn('SCREENSHOT_SKIPPED: ' + (options.path || 'unnamed') + ' — ' + (error?.message || error));
       return null;
