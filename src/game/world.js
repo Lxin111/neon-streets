@@ -951,6 +951,7 @@ export async function createWorld(onProgress = () => {}) {
   });
   const puddles = [[-3.4,-6.2,1.7,1.05,.4],[4.2,-3.1,1.25,.8,-.7],[-5.6,2.8,2.1,1.2,.2],[2.9,5.4,1.45,.9,1.1],[-1.8,8.2,1.8,.7,-.3],[7.9,-7.4,1.5,1.1,.9],[-8,7,1.3,.85,-.9],[.8,1.6,1.1,.6,.3]];
   const puddleMeshes = [];
+  let mirrorWaterMesh = null;
   for (const [px, pz, sx, sz, rot] of puddles) {
     if (px === -3.4 && pz === -6.2) {
       // One hero puddle uses a true planar reflection. A single 512px target
@@ -969,7 +970,7 @@ export async function createWorld(onProgress = () => {}) {
       mirrorWater.renderOrder = 1;
       mirrorWater.userData.mirrorWater = true;
       city.add(mirrorWater);
-      puddleMeshes.push(mirrorWater);
+      mirrorWaterMesh = mirrorWater;
       continue;
     }
     const puddle = new THREE.Mesh(new THREE.CircleGeometry(1, 28), puddleMaterial);
@@ -981,6 +982,7 @@ export async function createWorld(onProgress = () => {}) {
     city.add(puddle);
     puddleMeshes.push(puddle);
   }
+  if (mirrorWaterMesh) puddleMeshes.push(mirrorWaterMesh);
   const crosswalk = detailedSurface('#c9c7bc','concrete',14,.78,.02);
   for (let i = -4; i <= 4; i++) {
     box(1.05, .035, 5, crosswalk, i * 1.55, .1, -8, city);
