@@ -431,6 +431,47 @@ try {
   }
   if (bossReview.length !== 6 || bossReview.some(b => !b.finite || b.meshes < 30)) throw new Error('Six-boss model geometry validation failed: ' + JSON.stringify(bossReview));
   console.log('PASS: six distinct boss models have finite geometry and individual in-engine screenshots: ' + JSON.stringify(bossReview));
+  const bossSystems = await page.evaluate(() => {
+    const { game } = window.__NEON_STREETS_TEST__;
+    const selected = [];
+    for (let cycle = 0; cycle < 6; cycle++) {
+      const fake = {
+        districtNumber: (cycle + 1) * 6, chest: null, bossDrop: null,
+        enemies: [], bullets: [], waves: [],
+        spawnBossType: type => selected.push(type),
+        onAdvance() {}, onDistrict() {}, updateUI() {}
+      };
+      game.spawnEncounter.call(fake);
+    }
+    const rewardState = { coreInventory: [], saveCampaign() {}, onCore() {}, onToast() {} };
+    for (let type = 0; type < 6; type++) game.awardCore.call(rewardState, type);
+    const originalBolt = game.fireBossBolt, originalPulse = game.bossAreaPulse, attacks = [];
+    game.fireBossBolt = (enemy, color) => attacks.push({type:enemy.bossType,kind:'bolt',color});
+    game.bossAreaPulse = (enemy, options) => attacks.push({type:enemy.bossType,kind:'pulse',color:options.color});
+    const Vector = game.camera.position.constructor;
+    for (let type = 1; type < 6; type++) {
+      const rig = {
+        root: { position:new Vector(0,0,-1), rotation:{y:0}, scale:{multiplyScalar() {}} },
+        armL:{rotation:{x:0,z:0}}, armR:{rotation:{x:0,z:0}},
+        legL:{rotation:{x:0}}, legR:{rotation:{x:0}}, anim:0
+      };
+      const enemy = { model:rig, boss:true, bossType:type, hp:100, maxHp:100, attack:0, damageMultiplier:1 };
+      game.updateBossEnemy(enemy,.016,new Vector(0,0,-1),1,0);
+      const windups = {1:'ghostWindup',2:'sporeWindup',3:'volleyWindup',4:'riftWindup',5:'cleaveWindup'};
+      if (!(enemy[windups[type]] > 0)) throw new Error('Boss ' + type + ' did not start its signature attack.');
+      enemy[windups[type]]=.001; enemy.attack=99;
+      game.updateBossEnemy(enemy,.02,new Vector(0,0,-1),1,0);
+    }
+    game.fireBossBolt=originalBolt;game.bossAreaPulse=originalPulse;
+    return {selected,rewards:rewardState.coreInventory,attacks};
+  });
+  const expectedBosses = [0,1,2,3,4,5];
+  if (bossSystems.selected.join(',') !== expectedBosses.join(',')) throw new Error('Boss encounter cycle is not A-F: ' + bossSystems.selected.join(','));
+  if (bossSystems.rewards.length !== 6 || new Set(bossSystems.rewards.map(c=>c.name)).size !== 6) throw new Error('Boss core rewards are not six unique profiles.');
+  const attackSummary = [1,2,3,4,5].map(type=>({type,count:bossSystems.attacks.filter(a=>a.type===type).length}));
+  if (attackSummary.some(a=>a.count===(0))) throw new Error('A boss signature attack did not execute: ' + JSON.stringify(attackSummary));
+  console.log('PASS: A-F encounter order, six unique core drops and five signature attack routines: ' + JSON.stringify({bosses:bossSystems.selected,cores:bossSystems.rewards.map(c=>c.name),attackSummary}));
+
   await page.locator('#achievementBtn').click();
   await page.locator('#achievementOverlay:not(.hidden)').waitFor({ state: 'visible' });
   if (await page.locator('#hud').getAttribute('data-paused') !== 'true') throw new Error('Game simulation did not pause when achievements opened.');
