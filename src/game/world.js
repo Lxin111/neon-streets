@@ -51,7 +51,7 @@ async function loadPbrTextureSets(onProgress=()=>{}) {
           ]);
           texture.colorSpace = job.mapKind === 'diff' ? THREE.SRGBColorSpace : THREE.NoColorSpace;
           texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
-          texture.anisotropy = 8;
+          texture.anisotropy = 16;
           results[index] = { kind: job.kind, mapKind: job.mapKind, texture };
         } catch (error) {
           console.warn('PBR map unavailable, falling back for this map: ' + job.filename, error);
@@ -98,7 +98,7 @@ function detailedSurface(color,kind='concrete',seed=1,roughness=.82,metalness=0)
   const pbr=pbrTextureSets[kind]||(kind==='brick'?pbrTextureSets.concrete:null);
   if(pbr?.diff){
     const cloneMap=source=>source||null;
-    const material=new THREE.MeshStandardMaterial({color:new THREE.Color(color),map:cloneMap(pbr.diff),normalMap:cloneMap(pbr.normal),roughnessMap:cloneMap(pbr.rough),bumpMap:cloneMap(pbr.height),metalnessMap:cloneMap(pbr.metal),normalScale:new THREE.Vector2(.72,.72),bumpScale:kind==='asphalt'?.035:.022,roughness,metalness});
+    const material=new THREE.MeshStandardMaterial({color:new THREE.Color(color),map:cloneMap(pbr.diff),normalMap:cloneMap(pbr.normal),roughnessMap:cloneMap(pbr.rough),bumpMap:cloneMap(pbr.height),metalnessMap:cloneMap(pbr.metal),normalScale:new THREE.Vector2(kind==='asphalt'?.82:.96,kind==='asphalt'?.82:.96),bumpScale:kind==='asphalt'?.028:kind==='metal'?.012:.018,roughness,metalness});
     materialCache.set(key,material);return material;
   }
   const size=512,canvas=document.createElement('canvas');canvas.width=canvas.height=size;const ctx=canvas.getContext('2d');ctx.fillStyle=color;ctx.fillRect(0,0,size,size);
@@ -124,9 +124,9 @@ function detailedSurface(color,kind='concrete',seed=1,roughness=.82,metalness=0)
     ctx.strokeStyle='rgba(235,250,255,.16)';ctx.lineWidth=2;for(let y=0;y<size;y+=32){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(size,y);ctx.stroke();}
     ctx.fillStyle='rgba(0,0,0,.22)';for(let y=18;y<size;y+=64)for(let x=18;x<size;x+=64){ctx.beginPath();ctx.arc(x,y,3,0,Math.PI*2);ctx.fill();}
   }
-  const map=new THREE.CanvasTexture(canvas);map.colorSpace=THREE.SRGBColorSpace;map.wrapS=map.wrapT=THREE.RepeatWrapping;map.repeat.set(kind==='bark'?1.2:kind==='asphalt'?3.4:2.2,kind==='bark'?2.8:2.2);map.anisotropy=8;
+  const map=new THREE.CanvasTexture(canvas);map.colorSpace=THREE.SRGBColorSpace;map.wrapS=map.wrapT=THREE.RepeatWrapping;map.repeat.set(kind==='bark'?1.2:kind==='asphalt'?3.4:2.2,kind==='bark'?2.8:2.2);map.anisotropy=16;
   const bumpCanvas=document.createElement('canvas');bumpCanvas.width=bumpCanvas.height=size;const bctx=bumpCanvas.getContext('2d');const source=ctx.getImageData(0,0,size,size),bump=bctx.createImageData(size,size);for(let i=0;i<source.data.length;i+=4){const v=(source.data[i]*.3+source.data[i+1]*.59+source.data[i+2]*.11);bump.data[i]=bump.data[i+1]=bump.data[i+2]=v;bump.data[i+3]=255;}bctx.putImageData(bump,0,0);
-  const bumpMap=new THREE.CanvasTexture(bumpCanvas);bumpMap.wrapS=bumpMap.wrapT=THREE.RepeatWrapping;bumpMap.repeat.copy(map.repeat);bumpMap.anisotropy=8;
+  const bumpMap=new THREE.CanvasTexture(bumpCanvas);bumpMap.wrapS=bumpMap.wrapT=THREE.RepeatWrapping;bumpMap.repeat.copy(map.repeat);bumpMap.anisotropy=16;
   const normalData=new Uint8Array(size*size*4),heightAt=(x,y)=>{const px=(y*size+x)*4;return bump.data[px]/255;},normalStrength=kind==='asphalt'?3.8:kind==='metal'?1.8:3.1;
   for(let y=0;y<size;y++)for(let x=0;x<size;x++){const dx=(heightAt((x+1)%size,y)-heightAt((x+size-1)%size,y))*normalStrength,dy=(heightAt(x,(y+1)%size)-heightAt(x,(y+size-1)%size))*normalStrength,nx=-dx,ny=-dy,nz=1,len=Math.hypot(nx,ny,nz)||1,idx=(y*size+x)*4;normalData[idx]=Math.round((nx/len*.5+.5)*255);normalData[idx+1]=Math.round((ny/len*.5+.5)*255);normalData[idx+2]=Math.round((nz/len*.5+.5)*255);normalData[idx+3]=255;}
   const normalMap=new THREE.DataTexture(normalData,size,size,THREE.RGBAFormat);normalMap.wrapS=normalMap.wrapT=THREE.RepeatWrapping;normalMap.repeat.copy(map.repeat);normalMap.needsUpdate=true;
