@@ -1281,6 +1281,20 @@ export class FighterGame{
  async initializeFirstEncounter(onProgress=()=>{}){
   // Defer expensive scene construction until after the loading screen can paint.
   const yieldFrame=()=>new Promise(resolve=>{let done=false;const finish=()=>{if(done)return;done=true;resolve();};if(typeof requestAnimationFrame==='function')requestAnimationFrame(finish);setTimeout(finish,120);});
+  // Prebuild two city-segment scene graphs while the loading screen is still
+  // active. updateDistricts can then recycle prepared groups instead of
+  // cloning the entire city hierarchy at the exact moment the player crosses
+  // into a new district.
+  this.citySegmentPool=this.citySegmentPool||[];
+  if(this.world.city){
+   for(let i=0;i<2;i++){
+    await yieldFrame();
+    const segment=this.world.city.clone(true);
+    segment.visible=false;
+    segment.position.set(0,0,0);
+    this.citySegmentPool.push(segment);
+   }
+  }
   onProgress(0.05,'正在创建玩家模型…');await yieldFrame();
   this.scene.remove(this.player.root);this.player=makeFighter(this.scene,false);this.player.root.position.set(0,0,5);this.player.root.rotation.y=Math.PI;this.player.root.visible=false;
   onProgress(0.2,'正在创建第一人称武器…');await yieldFrame();
@@ -2182,7 +2196,30 @@ buyShopItem(id){const item=this.shopItems.find(x=>x.id===id);if(!item)return;if(
 spawnChest(position){if(this.chest?.group)this.scene.remove(this.chest.group);if(this.bossDrop?.group)this.scene.remove(this.bossDrop.group);const g=new THREE.Group();this.scene.add(g);g.position.set(position.x,0,position.z);const gold=mat('#e9b83e',.25,.8),dark=mat('#80551b',.35,.5);const body=new THREE.Mesh(new THREE.BoxGeometry(1.4,.85,.9),gold);body.position.y=.5;g.add(body);const lid=new THREE.Mesh(new THREE.BoxGeometry(1.48,.3,.96),dark);lid.position.y=1.05;g.add(lid);const glow=new THREE.PointLight('#ffca45',5,9);glow.position.y=1.5;g.add(glow);const ring=new THREE.Mesh(new THREE.TorusGeometry(1.05,.055,8,32),new THREE.MeshBasicMaterial({color:'#ffd85a',transparent:true,opacity:.85}));ring.rotation.x=Math.PI/2;ring.position.y=.06;g.add(ring);this.chest={group:g,opened:false,prompted:false};this.bossDrop=null;}
  spawnCoreDrop(type,position){if(this.bossDrop?.group)this.scene.remove(this.bossDrop.group);if(this.chest?.group)this.scene.remove(this.chest.group);const colors=['#ffca45','#65e7ff','#d8ff64','#ff9a3d','#ff3c76','#8ce9ff'],color=colors[type]||'#58e8ff',g=new THREE.Group();g.position.set(position.x,0,position.z);const orb=new THREE.Mesh(new THREE.IcosahedronGeometry(.58,1),new THREE.MeshStandardMaterial({color,emissive:color,emissiveIntensity:1.8,metalness:.35,roughness:.18}));orb.position.y=1.15;g.add(orb);const ring=new THREE.Mesh(new THREE.TorusGeometry(.85,.045,8,40),new THREE.MeshBasicMaterial({color,transparent:true,opacity:.9}));ring.rotation.x=Math.PI/2;ring.position.y=.08;g.add(ring);const light=new THREE.PointLight(color,4,8);light.position.y=1.2;g.add(light);this.scene.add(g);this.bossDrop={group:g,type,baseY:1.15};}
  pickupChest(){const p=this.player.root.position;if(this.chest&&!this.chest.opened&&p.distanceTo(this.chest.group.position)<=6){this.chest.opened=true;this.awardCore(0);this.onWeaponChest?.(true);this.paused=true;return;}if(this.bossDrop&&p.distanceTo(this.bossDrop.group.position)<=6){const type=this.bossDrop.type;this.scene.remove(this.bossDrop.group);this.bossDrop=null;this.awardCore(type);this.onToast?.('核心已收入背包！按 C 查看并装备');return;}this.onToast?.('靠近发光掉落物后按 E 拾取');}
-updateDistricts(){if(!this.citySegments)this.citySegments=[{group:this.world.city,z:0}];if(this.nextCityEdge===undefined)this.nextCityEdge=-120;while(this.player.root.position.z<this.nextCityEdge+60){const g=this.world.city.clone(true);g.position.z=this.nextCityEdge;this.scene.add(g);this.citySegments.push({group:g,z:this.nextCityEdge});this.nextCityEdge-=120;}for(let i=this.citySegments.length-1;i>0;i--){const seg=this.citySegments[i];if(this.player.root.position.z<seg.z-160){this.scene.remove(seg.group);this.citySegments.splice(i,1);}}}
+updateDistricts(){
+  if(!this.citySegments)this.citySegments=[{group:this.world.city,z:0}];
+  if(this.nextCityEdge===undefined)this.nextCityEdge=-120;
+  while(this.player.root.position.z<this.nextCityEdge+60){
+   // Reuse a prebuilt city hierarchy. The meshes keep shared geometry and
+   // materials, so recycling avoids a large burst of Object3D allocations.
+   const g=this.citySegmentPool?.pop()||this.world.city.clone(true);
+   g.position.set(0,0,this.nextCityEdge);
+   g.visible=true;
+   this.scene.add(g);
+   this.citySegments.push({group:g,z:this.nextCityEdge});
+   this.nextCityEdge-=120;
+  }
+  for(let i=this.citySegments.length-1;i>0;i--){
+   const seg=this.citySegments[i];
+   if(this.player.root.position.z<seg.z-160){
+    this.scene.remove(seg.group);
+    seg.group.visible=false;
+    seg.group.position.set(0,0,0);
+    this.citySegments.splice(i,1);
+    if(this.citySegmentPool&&this.citySegmentPool.length<2)this.citySegmentPool.push(seg.group);
+   }
+  }
+ }
 releaseWave(){if(this.swordCharge<3){this.onToast?.('剑气蓄力 '+this.swordCharge+'/3');return;}this.swordCharge=0;const dir=new THREE.Vector3(0,0,-1).applyQuaternion(this.player.root.quaternion).normalize(),origin=this.player.root.position.clone().add(new THREE.Vector3(0,1.25,0)).addScaledVector(dir,1.2);const color=new THREE.Color(this.swordColor);
   const group=new THREE.Group();this.scene.add(group);group.position.copy(origin);group.quaternion.setFromUnitVectors(new THREE.Vector3(0,0,-1),dir);
   const flip=this.slashFlip=!this.slashFlip;
