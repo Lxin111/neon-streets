@@ -537,6 +537,51 @@ function makeOtherBoss(scene,type){
   }
   plate(.12,.19,.09,trim,[0,2.29,-.48]);
  }
+ // Distinctive upper-head silhouettes for the remaining campaign bosses.
+ // Commander: segmented sensor crown and temple housings.
+ if(type===3){
+  plate(.58,.16,.12,dark,[0,2.86,-.02],[0,0,0]);
+  for(let i=0;i<5;i++){
+   const x=(i-2)*.105;
+   const fin=part(new THREE.BoxGeometry(.065,.28,.075),trim,[x,2.99,-.005],[1,1,1],[0,0,(2-i)*.075]);
+   fin.castShadow=true;
+   part(new THREE.BoxGeometry(.032,.19,.018),glow,[x,3.0,-.052],[1,1,1],[0,0,(2-i)*.075]);
+  }
+  for(const side of [-1,1]){
+   part(new THREE.CylinderGeometry(.105,.13,.09,12),dark,[side*.37,2.55,-.01],[1,1,1],[0,0,Math.PI/2]);
+   part(new THREE.SphereGeometry(.075,14,10),glow,[side*.425,2.55,-.01],[1,.8,.6]);
+   plate(.12,.3,.07,trim,[side*.34,2.35,-.16],[0,0,-side*.12]);
+  }
+ }
+ // Abyss Demon: swept crown horns, layered brow and a floating energy arc.
+ if(type===4){
+  for(const side of [-1,1]){
+   const hornCurve=new THREE.CatmullRomCurve3([
+    new THREE.Vector3(side*.22,2.72,.02),
+    new THREE.Vector3(side*.34,2.98,.04),
+    new THREE.Vector3(side*.52,3.2,.1),
+    new THREE.Vector3(side*.63,3.48,.16)
+   ]);
+   part(new THREE.TubeGeometry(hornCurve,24,.075,9,false),trim,[0,0,0]);
+   part(new THREE.SphereGeometry(.105,14,10),dark,[side*.22,2.75,.02],[1,.8,.9]);
+   plate(.22,.09,.055,glow,[side*.18,2.61,-.33],[0,0,-side*.12]);
+  }
+  const arcCurve=new THREE.EllipseCurve(0,0,.49,.25,Math.PI*.08,Math.PI*.92,false,0);
+  const arcPoints=arcCurve.getPoints(40).map(v=>new THREE.Vector3(v.x,2.91,v.y+.02));
+  part(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(arcPoints),48,.018,7,false),glow,[0,0,0]);
+ }
+ // Death Knight: enclosed visor brow, cheek flanges and a raised central crest.
+ if(type===5){
+  plate(.66,.19,.105,dark,[0,2.68,-.35],[0,0,0]);
+  plate(.5,.055,.035,glow,[0,2.66,-.414],[0,0,0]);
+  for(const side of [-1,1]){
+   plate(.19,.38,.1,trim,[side*.31,2.42,-.31],[0,0,side*.16]);
+   part(new THREE.ConeGeometry(.075,.36,7),dark,[side*.32,2.72,-.02],[1,1,1],[0,0,-side*.24]);
+  }
+  const crest=part(new THREE.ConeGeometry(.105,.48,6),trim,[0,2.98,-.01],[1,1,1],[0,0,0]);
+  crest.rotation.x=.12;
+  part(new THREE.BoxGeometry(.055,.26,.025),glow,[0,2.99,-.12],[1,1,1]);
+ }
  // Fine facial planes and recessed mouth details: small layered forms catch the key light
  // and stop the six silhouettes reading as smooth masks at close range.
  const jawTone=type===2?dark:base;
