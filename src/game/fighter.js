@@ -1590,6 +1590,13 @@ export class FighterGame{
  }
  addBossArmorDetail(root,type){
   if(!root)return;
+  // Three.js Mesh.updateMorphTargets() calls Object.keys() on morphAttributes.
+  // Normalize every boss geometry before constructing its Mesh.
+  const bossMesh=(geometry,material)=>{
+   if(!geometry)throw new Error('Boss mesh received empty geometry');
+   if(geometry.morphAttributes==null)geometry.morphAttributes={};
+   return bossMesh(geometry,material);
+  };
   const metalGrain=gearMetalSurface();
   // Six distinct alloy palettes keep each boss readable under the same city lighting.
   const palette=[
@@ -1621,56 +1628,56 @@ export class FighterGame{
   addBossEdgeResponse(armor,.095);
   addBossEdgeResponse(trim,.16);
   for(const side of [-1,1]){
-   const pauldron=new THREE.Mesh(new THREE.SphereGeometry(.25,24,18),armor);pauldron.position.set(side*.43,1.62,-.04);pauldron.scale.set(1.3,.8,1.15);pauldron.castShadow=true;root.add(pauldron);
-   const trimRing=new THREE.Mesh(new THREE.TorusGeometry(.2,.025,8,28),trim);trimRing.position.set(side*.43,1.61,-.17);trimRing.rotation.y=Math.PI/2;root.add(trimRing);
-   for(let i=0;i<3;i++){const plate=new THREE.Mesh(new THREE.BoxGeometry(.18,.24,.07),armor);plate.position.set(side*(.35+i*.035),1.28-i*.24,-.16);plate.rotation.z=side*.12;plate.castShadow=true;root.add(plate);}
+   const pauldron=bossMesh(new THREE.SphereGeometry(.25,24,18),armor);pauldron.position.set(side*.43,1.62,-.04);pauldron.scale.set(1.3,.8,1.15);pauldron.castShadow=true;root.add(pauldron);
+   const trimRing=bossMesh(new THREE.TorusGeometry(.2,.025,8,28),trim);trimRing.position.set(side*.43,1.61,-.17);trimRing.rotation.y=Math.PI/2;root.add(trimRing);
+   for(let i=0;i<3;i++){const plate=bossMesh(new THREE.BoxGeometry(.18,.24,.07),armor);plate.position.set(side*(.35+i*.035),1.28-i*.24,-.16);plate.rotation.z=side*.12;plate.castShadow=true;root.add(plate);}
   }
-  const core=new THREE.Mesh(new THREE.OctahedronGeometry(type===3?.2:.14,2),trim);core.position.set(0,1.35,-.23);root.add(core);
+  const core=bossMesh(new THREE.OctahedronGeometry(type===3?.2:.14,2),trim);core.position.set(0,1.35,-.23);root.add(core);
   // Precision reactor bezel: concentric machined rings and indexed fasteners
   // give the central weakpoint a manufactured assembly rather than a lone gem.
-  const reactorBezel=new THREE.Mesh(new THREE.TorusGeometry(type===3?.245:.19,.018,10,48),armor);
+  const reactorBezel=bossMesh(new THREE.TorusGeometry(type===3?.245:.19,.018,10,48),armor);
   reactorBezel.position.set(0,1.35,-.315);root.add(reactorBezel);
-  const reactorInner=new THREE.Mesh(new THREE.TorusGeometry(type===3?.205:.145,.008,8,40),trim);
+  const reactorInner=bossMesh(new THREE.TorusGeometry(type===3?.205:.145,.008,8,40),trim);
   reactorInner.position.set(0,1.35,-.326);root.add(reactorInner);
   const reactorLight=new THREE.PointLight(palette.glow,5.5,4.2,2);
   reactorLight.position.set(0,1.35,-.68);root.add(reactorLight);
   root.userData.bossReactor={core,bezel:reactorBezel,inner:reactorInner,trim,light:reactorLight,baseIntensity:trim.emissiveIntensity};
   for(let i=0;i<8;i++){
    const angle=i*Math.PI/4,radius=type===3?.245:.19;
-   const indexMark=new THREE.Mesh(new THREE.BoxGeometry(.025,.009,.012),trim);
+   const indexMark=bossMesh(new THREE.BoxGeometry(.025,.009,.012),trim);
    indexMark.position.set(Math.cos(angle)*radius,1.35+Math.sin(angle)*radius,-.337);
    indexMark.rotation.z=angle;root.add(indexMark);
    if(i%2===0){
-    const fastener=new THREE.Mesh(new THREE.SphereGeometry(.012,8,6),armor);
+    const fastener=bossMesh(new THREE.SphereGeometry(.012,8,6),armor);
     fastener.position.set(Math.cos(angle)*(radius+.035),1.35+Math.sin(angle)*(radius+.035),-.32);
     root.add(fastener);
    }
   }
   if(type===2){
-   const chest=new THREE.Mesh(new THREE.BoxGeometry(.58,.62,.13),armor);chest.position.set(0,1.48,-.2);chest.rotation.x=-.08;chest.castShadow=true;root.add(chest);
-   for(let row=0;row<3;row++)for(const side of [-1,1]){const scale=new THREE.Mesh(new THREE.SphereGeometry(.14,16,12),trim);scale.scale.set(1.25,.58,.32);scale.position.set(side*(.19+row*.025),1.32-row*.17,-.29);scale.rotation.z=side*.12;root.add(scale);}
+   const chest=bossMesh(new THREE.BoxGeometry(.58,.62,.13),armor);chest.position.set(0,1.48,-.2);chest.rotation.x=-.08;chest.castShadow=true;root.add(chest);
+   for(let row=0;row<3;row++)for(const side of [-1,1]){const scale=bossMesh(new THREE.SphereGeometry(.14,16,12),trim);scale.scale.set(1.25,.58,.32);scale.position.set(side*(.19+row*.025),1.32-row*.17,-.29);scale.rotation.z=side*.12;root.add(scale);}
    const hammerGlow=new THREE.PointLight('#7acbff',18,8,2);hammerGlow.position.set(.9,1.45,-.5);root.add(hammerGlow);
-   for(const side of [-1,1]){const knee=new THREE.Mesh(new THREE.DodecahedronGeometry(.2),armor);knee.position.set(side*.22,.47,-.13);root.add(knee);}
+   for(const side of [-1,1]){const knee=bossMesh(new THREE.DodecahedronGeometry(.2),armor);knee.position.set(side*.22,.47,-.13);root.add(knee);}
   }else if(type===0){
    // Crimson juggernaut: broad overlapping sternum plates and reinforced shoulder rims.
    const under=new THREE.MeshStandardMaterial({color:'#171e28',metalness:.38,roughness:.58});
    const plateGeo=new THREE.CapsuleGeometry(.115,.25,5,12);
    for(let row=0;row<3;row++){
-    const plate=new THREE.Mesh(plateGeo,armor);
+    const plate=bossMesh(plateGeo,armor);
     plate.position.set(0,1.58-row*.19,-.285+row*.018);
     plate.rotation.z=Math.PI/2;
     plate.scale.set(1.35,1,.42);
     plate.castShadow=true;root.add(plate);
-    const seam=new THREE.Mesh(new THREE.BoxGeometry(.34,.012,.018),trim);
+    const seam=bossMesh(new THREE.BoxGeometry(.34,.012,.018),trim);
     seam.position.set(0,1.66-row*.19,-.322+row*.018);root.add(seam);
    }
    for(const side of [-1,1]){
-    const guard=new THREE.Mesh(new THREE.SphereGeometry(.28,20,14),under);
+    const guard=bossMesh(new THREE.SphereGeometry(.28,20,14),under);
     guard.position.set(side*.49,1.66,.04);guard.scale.set(1.35,.88,1.18);root.add(guard);
-    const ridge=new THREE.Mesh(new THREE.TorusGeometry(.23,.026,8,24),trim);
+    const ridge=bossMesh(new THREE.TorusGeometry(.23,.026,8,24),trim);
     ridge.position.set(side*.49,1.66,-.16);ridge.rotation.y=Math.PI/2;root.add(ridge);
     for(let i=0;i<4;i++){
-     const bolt=new THREE.Mesh(new THREE.SphereGeometry(.018,10,8),trim);
+     const bolt=bossMesh(new THREE.SphereGeometry(.018,10,8),trim);
      bolt.position.set(side*(.32+i*.095),1.47,-.34);root.add(bolt);
     }
    }
@@ -1678,155 +1685,155 @@ export class FighterGame{
    // Stalker carapace: layered dorsal shell segments and articulated side plates.
    const shellMat=new THREE.MeshStandardMaterial({color:'#111c29',metalness:.72,roughness:.28,bumpMap:metalGrain,bumpScale:.009,roughnessMap:metalGrain});
    for(let row=0;row<4;row++){
-    const shellPlate=new THREE.Mesh(new THREE.SphereGeometry(.25,20,14),shellMat);
+    const shellPlate=bossMesh(new THREE.SphereGeometry(.25,20,14),shellMat);
     shellPlate.position.set(0,1.64-row*.19,.2+row*.045);
     shellPlate.scale.set(1.35,.55,.42);shellPlate.castShadow=true;root.add(shellPlate);
-    const ridge=new THREE.Mesh(new THREE.TorusGeometry(.19,.018,7,24),trim);
+    const ridge=bossMesh(new THREE.TorusGeometry(.19,.018,7,24),trim);
     ridge.position.set(0,1.64-row*.19,.29+row*.045);root.add(ridge);
    }
    for(const side of [-1,1])for(let i=0;i<3;i++){
-    const sidePlate=new THREE.Mesh(new THREE.ConeGeometry(.13,.48-i*.07,8),armor);
+    const sidePlate=bossMesh(new THREE.ConeGeometry(.13,.48-i*.07,8),armor);
     sidePlate.position.set(side*(.48+i*.09),1.49-i*.15,.08+i*.08);
     sidePlate.rotation.z=side*-.72;sidePlate.rotation.x=.35;sidePlate.castShadow=true;root.add(sidePlate);
    }
-   const spine=new THREE.Mesh(new THREE.CylinderGeometry(.035,.07,.72,10),trim);
+   const spine=bossMesh(new THREE.CylinderGeometry(.035,.07,.72,10),trim);
    spine.position.set(0,1.52,.42);spine.rotation.x=Math.PI/2;root.add(spine);
   }else if(type===3){
    const ribMat=new THREE.MeshStandardMaterial({color:'#261c35',metalness:.72,roughness:.3,emissive:'#42146c',emissiveIntensity:.3});
-   for(let row=0;row<4;row++)for(const side of [-1,1]){const rib=new THREE.Mesh(new THREE.CapsuleGeometry(.045,.26,4,8),ribMat);rib.position.set(side*(.2+row*.015),1.38-row*.13,-.245);rib.rotation.z=side*.62;root.add(rib);}
-   const collar=new THREE.Mesh(new THREE.TorusGeometry(.34,.065,10,32),trim);collar.position.set(0,1.77,-.08);root.add(collar);
+   for(let row=0;row<4;row++)for(const side of [-1,1]){const rib=bossMesh(new THREE.CapsuleGeometry(.045,.26,4,8),ribMat);rib.position.set(side*(.2+row*.015),1.38-row*.13,-.245);rib.rotation.z=side*.62;root.add(rib);}
+   const collar=bossMesh(new THREE.TorusGeometry(.34,.065,10,32),trim);collar.position.set(0,1.77,-.08);root.add(collar);
    const shoulderSpikes=[];
-   for(const side of [-1,1])for(let i=0;i<3;i++){const spike=new THREE.Mesh(new THREE.ConeGeometry(.12,.72-i*.1,10),trim);spike.position.set(side*(.55+i*.09),1.72-i*.13,.02+i*.12);spike.rotation.z=side*.78;spike.castShadow=true;root.add(spike);shoulderSpikes.push(spike);}
-   const mantle=new THREE.Mesh(new THREE.ConeGeometry(.72,1.15,8,1,true),ribMat);mantle.position.set(0,1.45,.28);mantle.rotation.x=-.25;root.add(mantle);
-   const voidCore=new THREE.Mesh(new THREE.IcosahedronGeometry(.22,2),new THREE.MeshStandardMaterial({color:'#a85cff',emissive:'#7b22e6',emissiveIntensity:1.7,metalness:.45,roughness:.16}));voidCore.position.set(0,1.42,-.34);root.add(voidCore);
+   for(const side of [-1,1])for(let i=0;i<3;i++){const spike=bossMesh(new THREE.ConeGeometry(.12,.72-i*.1,10),trim);spike.position.set(side*(.55+i*.09),1.72-i*.13,.02+i*.12);spike.rotation.z=side*.78;spike.castShadow=true;root.add(spike);shoulderSpikes.push(spike);}
+   const mantle=bossMesh(new THREE.ConeGeometry(.72,1.15,8,1,true),ribMat);mantle.position.set(0,1.45,.28);mantle.rotation.x=-.25;root.add(mantle);
+   const voidCore=bossMesh(new THREE.IcosahedronGeometry(.22,2),new THREE.MeshStandardMaterial({color:'#a85cff',emissive:'#7b22e6',emissiveIntensity:1.7,metalness:.45,roughness:.16}));voidCore.position.set(0,1.42,-.34);root.add(voidCore);
    const voidLight=new THREE.PointLight('#a34cff',26,10,2);voidLight.position.set(0,1.42,-.65);root.add(voidLight);
   }else if(type===4){
    // Abyss demon: corrupted rib cage, spined mantle and a suspended void reactor.
    const abyssMat=new THREE.MeshStandardMaterial({color:'#1b1027',metalness:.68,roughness:.34,emissive:'#45105f',emissiveIntensity:.38,bumpMap:metalGrain,bumpScale:.008});
    for(let row=0;row<4;row++)for(const side of [-1,1]){
-    const rib=new THREE.Mesh(new THREE.CapsuleGeometry(.042,.25,4,9),abyssMat);
+    const rib=bossMesh(new THREE.CapsuleGeometry(.042,.25,4,9),abyssMat);
     rib.position.set(side*(.17+row*.012),1.47-row*.13,-.27);rib.rotation.z=side*.58;root.add(rib);
-    const node=new THREE.Mesh(new THREE.SphereGeometry(.025,10,8),trim);
+    const node=bossMesh(new THREE.SphereGeometry(.025,10,8),trim);
     node.position.set(side*(.2+row*.012),1.45-row*.13,-.315);root.add(node);
    }
-   const mantle=new THREE.Mesh(new THREE.ConeGeometry(.76,1.12,9,1,true),abyssMat);
+   const mantle=bossMesh(new THREE.ConeGeometry(.76,1.12,9,1,true),abyssMat);
    mantle.position.set(0,1.48,.27);mantle.rotation.x=-.28;root.add(mantle);
    for(const side of [-1,1])for(let i=0;i<3;i++){
-    const spike=new THREE.Mesh(new THREE.ConeGeometry(.1,.58-i*.09,8),trim);
+    const spike=bossMesh(new THREE.ConeGeometry(.1,.58-i*.09,8),trim);
     spike.position.set(side*(.49+i*.1),1.69-i*.14,.12+i*.1);spike.rotation.z=side*.82;root.add(spike);
    }
-   const voidCore=new THREE.Mesh(new THREE.IcosahedronGeometry(.2,2),new THREE.MeshStandardMaterial({color:'#b86aff',emissive:'#8b24d8',emissiveIntensity:1.8,metalness:.38,roughness:.16}));
+   const voidCore=bossMesh(new THREE.IcosahedronGeometry(.2,2),new THREE.MeshStandardMaterial({color:'#b86aff',emissive:'#8b24d8',emissiveIntensity:1.8,metalness:.38,roughness:.16}));
    voidCore.position.set(0,1.4,-.37);root.add(voidCore);
    const voidLight=new THREE.PointLight('#a34cff',22,9,2);voidLight.position.set(0,1.42,-.62);root.add(voidLight);
   }else if(type===5){
    // Death knight: heavy gorget, overlapping breastplate and raised central crest.
-   const gorget=new THREE.Mesh(new THREE.TorusGeometry(.36,.085,12,36),armor);
+   const gorget=bossMesh(new THREE.TorusGeometry(.36,.085,12,36),armor);
    gorget.position.set(0,1.78,-.08);gorget.scale.set(1.12,.72,1);root.add(gorget);
-   const breast=new THREE.Mesh(new THREE.CapsuleGeometry(.22,.48,6,16),armor);
+   const breast=bossMesh(new THREE.CapsuleGeometry(.22,.48,6,16),armor);
    breast.position.set(0,1.38,-.29);breast.scale.set(1.25,1,.42);breast.rotation.z=Math.PI/2;root.add(breast);
    for(const side of [-1,1]){
-    const flange=new THREE.Mesh(new THREE.ConeGeometry(.12,.52,8),trim);
+    const flange=bossMesh(new THREE.ConeGeometry(.12,.52,8),trim);
     flange.position.set(side*.42,1.55,-.14);flange.rotation.z=side*.9;root.add(flange);
     for(let i=0;i<4;i++){
-     const rivet=new THREE.Mesh(new THREE.SphereGeometry(.014,10,8),trim);
+     const rivet=bossMesh(new THREE.SphereGeometry(.014,10,8),trim);
      rivet.position.set(side*(.18+i*.075),1.25,-.34);root.add(rivet);
     }
    }
-   const crest=new THREE.Mesh(new THREE.ConeGeometry(.16,.78,8),armor);
+   const crest=bossMesh(new THREE.ConeGeometry(.16,.78,8),armor);
    crest.position.set(0,2.02,.22);crest.rotation.x=-.35;root.add(crest);
-   const crestLine=new THREE.Mesh(new THREE.CylinderGeometry(.012,.012,.52,8),trim);
+   const crestLine=bossMesh(new THREE.CylinderGeometry(.012,.012,.52,8),trim);
    crestLine.position.set(0,1.99,.31);root.add(crestLine);
   }
   // Rear-facing power architecture: visible from flanks and behind, with a
   // different silhouette for every boss instead of a shared backpack.
   const rearDark=new THREE.MeshStandardMaterial({color:'#111923',metalness:.76,roughness:.3,bumpMap:metalGrain,bumpScale:.006});
   const rearGlow=new THREE.MeshStandardMaterial({color:palette.glow,emissive:palette.glow,emissiveIntensity:1.15,metalness:.48,roughness:.2});
-  const rearPlate=new THREE.Mesh(new THREE.BoxGeometry(.48,.56,.16),rearDark);
+  const rearPlate=bossMesh(new THREE.BoxGeometry(.48,.56,.16),rearDark);
   rearPlate.position.set(0,1.48,.34);rearPlate.castShadow=true;root.add(rearPlate);
-  const rearSpine=new THREE.Mesh(new THREE.CylinderGeometry(.045,.065,.72,12),trim);
+  const rearSpine=bossMesh(new THREE.CylinderGeometry(.045,.065,.72,12),trim);
   rearSpine.position.set(0,1.5,.46);root.add(rearSpine);
   for(let i=0;i<4;i++){
-   const clamp=new THREE.Mesh(new THREE.BoxGeometry(.62,.045,.12),armor);
+   const clamp=bossMesh(new THREE.BoxGeometry(.62,.045,.12),armor);
    clamp.position.set(0,1.25+i*.16,.39);root.add(clamp);
    for(const side of [-1,1]){
-    const bolt=new THREE.Mesh(new THREE.SphereGeometry(.022,10,8),trim);
+    const bolt=bossMesh(new THREE.SphereGeometry(.022,10,8),trim);
     bolt.position.set(side*.25,1.25+i*.16,.47);root.add(bolt);
    }
   }
   if(type===0){
    // Juggernaut: twin armored heat exchangers.
    for(const side of [-1,1]){
-    const pod=new THREE.Mesh(new THREE.CylinderGeometry(.13,.17,.72,12),rearDark);
+    const pod=bossMesh(new THREE.CylinderGeometry(.13,.17,.72,12),rearDark);
     pod.position.set(side*.34,1.53,.43);pod.rotation.x=Math.PI/2;root.add(pod);
     for(let i=0;i<5;i++){
-     const fin=new THREE.Mesh(new THREE.BoxGeometry(.24,.035,.16),trim);
+     const fin=bossMesh(new THREE.BoxGeometry(.24,.035,.16),trim);
      fin.position.set(side*.34,1.25+i*.13,.54);root.add(fin);
     }
-    const exhaust=new THREE.Mesh(new THREE.CylinderGeometry(.085,.11,.035,16),rearGlow);
+    const exhaust=bossMesh(new THREE.CylinderGeometry(.085,.11,.035,16),rearGlow);
     exhaust.position.set(side*.34,1.53,.8);exhaust.rotation.x=Math.PI/2;root.add(exhaust);
    }
   }else if(type===1){
    // Ghost Queen: floating twin stabilizer rings.
    for(const side of [-1,1]){
-    const ring=new THREE.Mesh(new THREE.TorusGeometry(.2,.027,8,28),rearGlow);
+    const ring=bossMesh(new THREE.TorusGeometry(.2,.027,8,28),rearGlow);
     ring.position.set(side*.3,1.53,.52);ring.rotation.y=Math.PI/2;root.add(ring);
-    const hub=new THREE.Mesh(new THREE.OctahedronGeometry(.105,1),rearDark);
+    const hub=bossMesh(new THREE.OctahedronGeometry(.105,1),rearDark);
     hub.position.set(side*.3,1.53,.48);root.add(hub);
     for(let i=0;i<3;i++){
-     const vane=new THREE.Mesh(new THREE.BoxGeometry(.035,.3,.07),armor);
+     const vane=bossMesh(new THREE.BoxGeometry(.035,.3,.07),armor);
      vane.position.set(side*(.3+i*.06),1.52,.39);vane.rotation.z=side*.22;root.add(vane);
     }
    }
   }else if(type===2){
    // Mutant Beast: exposed bio-mechanical spinal growth and paired pumps.
    for(let i=0;i<5;i++){
-    const vertebra=new THREE.Mesh(new THREE.SphereGeometry(.105,14,10),armor);
+    const vertebra=bossMesh(new THREE.SphereGeometry(.105,14,10),armor);
     vertebra.position.set(0,1.2+i*.16,.51);vertebra.scale.set(1.15,.72,.75);root.add(vertebra);
    }
    for(const side of [-1,1]){
-    const pump=new THREE.Mesh(new THREE.SphereGeometry(.16,16,12),rearDark);
+    const pump=bossMesh(new THREE.SphereGeometry(.16,16,12),rearDark);
     pump.position.set(side*.34,1.43,.46);pump.scale.set(1,.85,1.2);root.add(pump);
-    const tube=new THREE.Mesh(new THREE.TorusGeometry(.12,.018,7,20),rearGlow);
+    const tube=bossMesh(new THREE.TorusGeometry(.12,.018,7,20),rearGlow);
     tube.position.set(side*.34,1.43,.57);root.add(tube);
    }
   }else if(type===3){
    // Mech Commander: angular reactor pack with twin vertical exhausts.
-   const reactor=new THREE.Mesh(new THREE.BoxGeometry(.58,.62,.2),armor);
+   const reactor=bossMesh(new THREE.BoxGeometry(.58,.62,.2),armor);
    reactor.position.set(0,1.53,.49);root.add(reactor);
    for(const side of [-1,1]){
-    const exhaust=new THREE.Mesh(new THREE.CylinderGeometry(.085,.12,.58,10),rearDark);
+    const exhaust=bossMesh(new THREE.CylinderGeometry(.085,.12,.58,10),rearDark);
     exhaust.position.set(side*.22,1.55,.66);root.add(exhaust);
-    const nozzle=new THREE.Mesh(new THREE.CylinderGeometry(.055,.075,.035,12),rearGlow);
+    const nozzle=bossMesh(new THREE.CylinderGeometry(.055,.075,.035,12),rearGlow);
     nozzle.position.set(side*.22,1.55,.96);nozzle.rotation.x=Math.PI/2;root.add(nozzle);
    }
    for(let i=0;i<3;i++){
-    const status=new THREE.Mesh(new THREE.BoxGeometry(.28,.025,.018),rearGlow);
+    const status=bossMesh(new THREE.BoxGeometry(.28,.025,.018),rearGlow);
     status.position.set(0,1.34+i*.15,.61);root.add(status);
    }
   }else if(type===4){
    // Abyss Demon: broken halo and suspended energy conduits.
-   const halo=new THREE.Mesh(new THREE.TorusGeometry(.36,.035,8,36,Math.PI*1.55),rearGlow);
+   const halo=bossMesh(new THREE.TorusGeometry(.36,.035,8,36,Math.PI*1.55),rearGlow);
    halo.position.set(0,1.63,.52);root.add(halo);
    for(const side of [-1,1]){
-    const conduit=new THREE.Mesh(new THREE.CatmullRomCurve3([
+    const conduit=bossMesh(new THREE.CatmullRomCurve3([
      new THREE.Vector3(side*.12,1.22,.49),
      new THREE.Vector3(side*.32,1.42,.56),
      new THREE.Vector3(side*.27,1.78,.52)
     ]),rearDark);
-    const tube=new THREE.Mesh(new THREE.TubeGeometry(conduit,18,.035,8,false),rearGlow);
+    const tube=bossMesh(new THREE.TubeGeometry(conduit,18,.035,8,false),rearGlow);
     root.add(tube);
-    const shard=new THREE.Mesh(new THREE.ConeGeometry(.09,.34,7),armor);
+    const shard=bossMesh(new THREE.ConeGeometry(.09,.34,7),armor);
     shard.position.set(side*.38,1.82,.48);shard.rotation.z=side*.5;root.add(shard);
    }
   }else if(type===5){
    // Death Knight: cold-fusion battery and symmetrical frost radiators.
-   const battery=new THREE.Mesh(new THREE.OctahedronGeometry(.22,1),rearGlow);
+   const battery=bossMesh(new THREE.OctahedronGeometry(.22,1),rearGlow);
    battery.position.set(0,1.52,.55);root.add(battery);
    for(const side of [-1,1]){
-    const radiator=new THREE.Mesh(new THREE.BoxGeometry(.13,.68,.12),armor);
+    const radiator=bossMesh(new THREE.BoxGeometry(.13,.68,.12),armor);
     radiator.position.set(side*.34,1.52,.49);root.add(radiator);
     for(let i=0;i<5;i++){
-     const fin=new THREE.Mesh(new THREE.BoxGeometry(.22,.035,.15),trim);
+     const fin=bossMesh(new THREE.BoxGeometry(.22,.035,.15),trim);
      fin.position.set(side*.34,1.25+i*.13,.52);root.add(fin);
     }
    }
