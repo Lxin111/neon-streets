@@ -1363,8 +1363,9 @@ export class FighterGame{
  }
  addSpiderBossSurface(root){
   if(!root)return;
-  const shell=new THREE.MeshStandardMaterial({color:'#17232e',metalness:.42,roughness:.24});
-  const edge=new THREE.MeshStandardMaterial({color:'#526b7d',metalness:.78,roughness:.2});
+  const metalGrain=gearMetalSurface();
+  const shell=new THREE.MeshStandardMaterial({color:'#17232e',metalness:.62,roughness:.3,bumpMap:metalGrain,bumpScale:.006,roughnessMap:metalGrain});
+  const edge=new THREE.MeshStandardMaterial({color:'#526b7d',metalness:.88,roughness:.24,bumpMap:metalGrain,bumpScale:.004,roughnessMap:metalGrain});
   const glow=new THREE.MeshStandardMaterial({color:'#b7193c',emissive:'#ff123d',emissiveIntensity:1.5,metalness:.2,roughness:.18});
   for(let i=0;i<5;i++){
    const ridge=new THREE.Mesh(new THREE.TorusGeometry(.72-i*.055,.025,8,36),edge);
@@ -1424,8 +1425,10 @@ export class FighterGame{
  }
  addBossArmorDetail(root,type){
   if(!root)return;
-  const armor=new THREE.MeshStandardMaterial({color:type===2?'#7895aa':'#4a344f',metalness:.82,roughness:.26});
-  const trim=new THREE.MeshStandardMaterial({color:type===2?'#c5d8e5':'#d8a5ff',metalness:.9,roughness:.2,emissive:type===3?'#7130a8':'#16384d',emissiveIntensity:.5});
+  const metalGrain=gearMetalSurface();
+  // Directional micro-grain gives large armor panels a machined alloy finish.
+  const armor=new THREE.MeshStandardMaterial({color:type===2?'#7895aa':'#4a344f',metalness:.86,roughness:.31,bumpMap:metalGrain,bumpScale:.006,roughnessMap:metalGrain});
+  const trim=new THREE.MeshStandardMaterial({color:type===2?'#c5d8e5':'#d8a5ff',metalness:.94,roughness:.23,bumpMap:metalGrain,bumpScale:.0035,roughnessMap:metalGrain,emissive:type===3?'#7130a8':'#16384d',emissiveIntensity:.5});
   for(const side of [-1,1]){
    const pauldron=new THREE.Mesh(new THREE.SphereGeometry(.25,24,18),armor);pauldron.position.set(side*.43,1.62,-.04);pauldron.scale.set(1.3,.8,1.15);pauldron.castShadow=true;root.add(pauldron);
    const trimRing=new THREE.Mesh(new THREE.TorusGeometry(.2,.025,8,28),trim);trimRing.position.set(side*.43,1.61,-.17);trimRing.rotation.y=Math.PI/2;root.add(trimRing);
