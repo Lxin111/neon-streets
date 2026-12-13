@@ -1014,7 +1014,7 @@ export async function createWorld(onProgress = () => {}) {
        new THREE.Vector3(x+Math.cos(a+.08)*.13,1.02,z+Math.sin(a+.08)*.13),
        new THREE.Vector3(x+Math.cos(a+.16)*.085,2.05,z+Math.sin(a+.16)*.085)
       ]);
-      city.add(new THREE.Mesh(new THREE.TubeGeometry(curve,10,.009,4,false),manholeEdge));
+      city.add(new THREE.Mesh(new THREE.TubeGeometry(curve,10,.009,4,false),trunk));
     }
     // Treat the whole visible tree (trunk + low canopy) as a solid obstacle.
     buildingColliders.push({ type: 'circle', x, z, r: 1.12 });
