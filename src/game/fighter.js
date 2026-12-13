@@ -405,7 +405,7 @@ function makeOtherBoss(scene,type){
  const dark=mat(p.dark,.34,.72),trim=mat(p.trim,.24,.82);
  const glow=new THREE.MeshStandardMaterial({color:p.glow,emissive:p.glow,emissiveIntensity:2.2,metalness:.28,roughness:.2});
  const part=(geo,material,pos,scale,rot,parent=root)=>{const m=new THREE.Mesh(geo,material);m.position.set(...pos);if(scale)m.scale.set(...scale);if(rot)m.rotation.set(...rot);m.castShadow=true;m.receiveShadow=true;parent.add(m);return m;};
- const orb=(r,material,pos,scale)=>part(new THREE.SphereGeometry(r,24,18),material,pos,scale);
+ const orb=(r,material,pos,scale,parent=root)=>part(new THREE.SphereGeometry(r,24,18),material,pos,scale,null,parent);
  const plate=(w,h,d,material,pos,rot)=>{
   const shape=new THREE.Shape(),cut=Math.min(w*.18,h*.16);
   shape.moveTo(-w/2+cut,-h/2);shape.lineTo(w/2-cut,-h/2);shape.lineTo(w/2,-h/2+cut);
@@ -454,7 +454,7 @@ function makeOtherBoss(scene,type){
   const staff=new THREE.Group();staff.position.set(1.02,1.34,.12);staff.rotation.z=-.1;root.add(staff);
   part(new THREE.CylinderGeometry(.045,.075,2.65,12),dark,[0,.35,0],null,null,staff);
   part(new THREE.ConeGeometry(.19,.48,8),trim,[0,1.9,0],[1,1,1],[Math.PI,0,0],staff);
-  orb(.22,glow,[0,2.08,0],[1,1,1]);
+  orb(.22,glow,[0,2.08,0],[1,1,1],staff);
   part(new THREE.TorusGeometry(.34,.035,8,28),glow,[0,2.08,0],[1,1,1],[Math.PI/2,0,0],staff);
  }else{
   // Knight helm, brow ridge, gorget and layered shoulder pauldrons.
