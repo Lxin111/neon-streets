@@ -454,6 +454,12 @@ function makeOtherBoss(scene,type){
  const p=palettes[type]||palettes[2], organic=type===2||type===4;
  const base=type===2?mat(p.base,.88,.02):texturedMat(p.base,organic?'stone':'metal',420+type,.72,organic?.78:.36);
  const dark=mat(p.dark,.34,.72),trim=mat(p.trim,.24,.82);
+ // Boss trim receives a shared directional machining finish: fine anisotropic
+ // grain in the normal/roughness response, with restrained scale to avoid noise.
+ const bossGrain=gearMetalSurface();
+ trim.map=bossGrain;trim.bumpMap=bossGrain;trim.roughnessMap=bossGrain;
+ trim.bumpScale=.014;trim.roughness=.3;trim.metalness=.86;trim.needsUpdate=true;
+ dark.roughness=.58;dark.metalness=.62;
  const glow=new THREE.MeshStandardMaterial({color:p.glow,emissive:p.glow,emissiveIntensity:2.2,metalness:.28,roughness:.2});
  const part=(geo,material,pos,scale,rot,parent=root)=>{const m=new THREE.Mesh(geo,material);m.position.set(...pos);if(scale)m.scale.set(...scale);if(rot)m.rotation.set(...rot);m.castShadow=true;m.receiveShadow=true;parent.add(m);return m;};
  const orb=(r,material,pos,scale,parent=root)=>part(new THREE.SphereGeometry(r,24,18),material,pos,scale,null,parent);
