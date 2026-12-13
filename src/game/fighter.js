@@ -867,6 +867,13 @@ function makeOtherBoss(scene,type){
    const spread=(finger-1.5)*(type===1?.052:.072),length=(type===1?.14:type===2?.2:.17)+(finger===1||finger===2?.025:0);
    const digit=part(new THREE.CapsuleGeometry(type===1?.022:.032,length,4,8),base,[side*.12+spread,-1.61-length*.22,-.095],null,[0,0,(finger-1.5)*-.055],g);
    const knuckle=part(new THREE.SphereGeometry(type===1?.027:.039,12,8),trim,[side*.12+spread,-1.535,-.105],[1,.8,.72],null,g);
+   // Two slim joint collars segment each finger and catch rim lighting.
+   for(let joint=0;joint<2;joint++){
+    const jointY=-1.61-length*.22-length*(.18+joint*.28);
+    const collar=part(new THREE.TorusGeometry(type===1?.022:.032,.008,5,12),type===2?dark:trim,
+     [side*.12+spread,jointY,-.105],[1,1,.72],[Math.PI/2,0,0],g);
+    collar.castShadow=false;
+   }
    if(type===2){const claw=part(new THREE.ConeGeometry(.025,.13,7),trim,[side*.12+spread,-1.77-length*.22,-.11],null,[Math.PI,0,(finger-1.5)*-.04],g);claw.castShadow=true;}
    else part(new THREE.SphereGeometry(.018,10,8),type===1?glow:armorEdge,[side*.12+spread,-1.69-length*.22,-.112],[1,.55,.5],null,g);
    digit.castShadow=true;knuckle.castShadow=true;
