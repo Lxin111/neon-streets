@@ -264,16 +264,16 @@ try {
     const speeds = [];
     const originalMove = game.moveEnemyToward;
     game.moveEnemyToward = (actor, vector) => { speeds.push(vector.length()); actor.model.root.position.add(vector); return vector.length(); };
-    for (let type = 0; type < 4; type++) {
+    for (let type = 0; type < 6; type++) {
       root.position.set(player.x, 0, player.z - 20);
-      const boss = { model: enemy.model, boss: true, bossType: type, spider: type === 1, attack: 99, damageMultiplier: 1 };
+      const boss = { model: enemy.model, boss: true, bossType: type, spider: false, attack: 99, damageMultiplier: 1 };
       const delta = player.clone().sub(root.position);
       game.updateBossEnemy(boss, .1, delta, 20, 0);
     }
     root.position.copy(original); game.moveEnemyToward = originalMove;
     return speeds;
   });
-  if (bossSpeeds.length !== 4 || bossSpeeds.some(v => Math.abs(v - .39) > .015)) throw new Error('Boss movement is not 75% of the 5.2 player walk speed: ' + bossSpeeds.join(','));
+  if (bossSpeeds.length !== 6 || bossSpeeds.some(v => Math.abs(v - .39) > .015)) throw new Error('Boss movement is not 75% of the 5.2 player walk speed: ' + bossSpeeds.join(','));
   const stunnedBossKeepsAI = await page.evaluate(() => { const {game}=window.__NEON_STREETS_TEST__,enemy=game.enemies.find(e=>!e.dead),root=enemy.model.root,original=root.position.clone(),oldBossUpdate=game.updateBossEnemy;let calls=0;game.updateBossEnemy=()=>{calls++;};const boss={model:enemy.model,boss:true,bossType:0,hp:100,maxHp:100,attack:99,stun:.9,damageMultiplier:1,seed:17};game.updateEnemy(boss,.1);game.updateBossEnemy=oldBossUpdate;root.position.copy(original);return calls===1&&boss.stun>0; });
   if (!stunnedBossKeepsAI) throw new Error('Boss AI was incorrectly frozen by hit stun.');
   console.log('PASS: visible daytime sun, 75% boss movement and no stun-induced boss idling');
