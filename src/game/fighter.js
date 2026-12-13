@@ -395,13 +395,13 @@ function makeOtherBoss(scene,type){
  const root=new THREE.Group();scene.add(root);
  const palettes={
   1:{base:'#171c31',trim:'#a98cff',glow:'#65e7ff',dark:'#080d19'}, // Ghost Queen
-  2:{base:'#3b4939',trim:'#b7c77b',glow:'#d8ff64',dark:'#18241c'}, // Mutant Beast
+  2:{base:'#71865a',trim:'#c8d994',glow:'#dfff72',dark:'#283820'}, // Mutant Beast
   3:{base:'#25313c',trim:'#a6bac9',glow:'#ff9a3d',dark:'#101a24'}, // Mech Commander
   4:{base:'#26152f',trim:'#c15bff',glow:'#ff3c76',dark:'#100b1c'}, // Abyss Demon
   5:{base:'#303b45',trim:'#d1b77d',glow:'#8ce9ff',dark:'#141b24'}  // Death Knight
  };
  const p=palettes[type]||palettes[2], organic=type===2||type===4;
- const base=texturedMat(p.base,organic?'stone':'metal',420+type,.72,organic?.78:.36);
+ const base=texturedMat(p.base,type===2?'skin':organic?'stone':'metal',420+type,type===2?.88:.72,type===2?.02:organic?.78:.36);
  const dark=mat(p.dark,.34,.72),trim=mat(p.trim,.24,.82);
  const glow=new THREE.MeshStandardMaterial({color:p.glow,emissive:p.glow,emissiveIntensity:2.2,metalness:.28,roughness:.2});
  const part=(geo,material,pos,scale,rot,parent=root)=>{const m=new THREE.Mesh(geo,material);m.position.set(...pos);if(scale)m.scale.set(...scale);if(rot)m.rotation.set(...rot);m.castShadow=true;m.receiveShadow=true;parent.add(m);return m;};
@@ -416,7 +416,7 @@ function makeOtherBoss(scene,type){
   geo.translate(0,0,-d/2);
   return part(geo,material,pos,null,rot);
  };
- const body=orb(type===2?1.02:.82,base,[0,1.45,0],type===2?[1.22,1.18,1.05]:type===1?[.78,1.28,.68]:[1,1.08,.78]);
+ const body=orb(type===2?.86:.82,base,[0,1.43,0],type===2?[1.04,.96,.9]:type===1?[.78,1.28,.68]:[1,1.08,.78]);
  const chest=plate(type===1?.86:type===2?1.42:type===3?1.5:type===4?1.12:1.28,.72,.26,trim,[0,1.68,-.66],[.04,0,0]);
  const core=orb(type===1?.24:type===4?.31:.2,glow,[0,1.62,-.82],[1,1.15,.42]);
  // Head, crown/helmet and silhouette-defining facial structures.
