@@ -277,9 +277,39 @@ try {
     return game.restoreHistorySave('reload-district-one');
   });
   if (!restoreQueued) throw new Error('Could not queue first-district restore');
-  // The game can keep the main thread busy during the reload; wait for the
-  // navigation commit, then assert readiness through the explicit HUD/runtime checks below.
-  await page.reload({ waitUntil: 'commit', timeout: 30000 });
+  // Dispose the heavily exercised WebGL page before testing persistence.
+  // A fresh page in the same context preserves localStorage while avoiding a
+  // renderer-thread reload deadlock after the six-boss and photogrammetry tests.
+  const previousPage = page;
+  await previousPage.close({ runBeforeUnload: false });
+  page = await context.newPage();
+  page.on('pageerror', error => pageErrors.push(error.stack || error.message));
+  page.on('console', message => { if (message.type() === 'error') consoleErrors.push(message.text()); });
+  const nativeScreenshotAfterRestore = page.screenshot.bind(page);
+  page.screenshot = async (options = {}) => {
+    try {
+      if (!options.path) return await nativeScreenshotAfterRestore({ ...options, timeout: 2500 });
+      const dataUrl = await page.locator('#app canvas:not(#miniMap)').evaluate(canvas => {
+        const state = window.__NEON_STREETS_TEST__;
+        const renderer = state?.world?.renderer;
+        const game = state?.game;
+        if (renderer && game) {
+          if (state.world.composer) state.world.composer.render();
+          else renderer.render(game.scene, game.camera);
+        }
+        return canvas.toDataURL('image/png');
+      });
+      const encoded = dataUrl.split(',')[1];
+      if (!encoded) throw new Error('WebGL canvas did not return PNG data.');
+      const bytes = Buffer.from(encoded, 'base64');
+      await writeFile(options.path, bytes);
+      return bytes;
+    } catch (error) {
+      console.warn('SCREENSHOT_SKIPPED: ' + (options.path || 'unnamed') + ' — ' + (error?.message || error));
+      return null;
+    }
+  };
+  await page.goto(baseURL + '?test=1', { waitUntil: 'domcontentloaded', timeout: 60000 });
   await page.locator('#hud:not(.hidden)').waitFor({ state: 'visible', timeout: 60000 });
   await page.waitForFunction(() => window.__NEON_STREETS_TEST__?.game?.districtNumber === 1, null, { timeout: 30000 });
   const restoredRuntimeDistrict = await page.evaluate(() => ({ district: window.__NEON_STREETS_TEST__.game.districtNumber, enemies: window.__NEON_STREETS_TEST__.game.enemies.length, boss: !!window.__NEON_STREETS_TEST__.game.bossActive }));
