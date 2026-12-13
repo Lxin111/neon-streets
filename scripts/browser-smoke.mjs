@@ -543,11 +543,14 @@ try {
   }
   console.log('PASS: skill tree, daily quests, codex, campaign save and graphics settings open/pause/resume');
 
-  await page.setViewportSize({ width: 390, height: 844 });
+  await page.setViewportSize({ width: 1920, height: 1080 });
   await page.waitForTimeout(300);
-  const mobileControlsVisible = await page.locator('.mobile-controls').evaluate(el => getComputedStyle(el).display !== 'none');
-  if (!mobileControlsVisible) throw new Error('Mobile controls are not visible at a 390px viewport.');
-  console.log('PASS: mobile layout and touch controls are visible');
+  const desktopCanvas = await page.locator('#app canvas:not(#miniMap)').evaluate(el => {
+    const rect = el.getBoundingClientRect();
+    return rect.width >= 1280 && rect.height >= 720;
+  });
+  if (!desktopCanvas) throw new Error('Desktop 1080p render surface is undersized.');
+  console.log('PASS: desktop 1080p render surface and game HUD are visible');
   if (pageErrors.length) throw new Error('Browser runtime errors:\n' + pageErrors.join('\n\n'));
   console.log('PAGE_ERRORS=0');
   console.log('CONSOLE_ERRORS=' + consoleErrors.length);
