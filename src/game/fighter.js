@@ -35,6 +35,8 @@ function organicGeometry(profile,segments=32){
 }
 function organicMesh(parent,profile,material,pos=[0,0,0],segments=32){const m=new THREE.Mesh(organicGeometry(profile,segments),material);m.position.set(...pos);m.castShadow=true;m.receiveShadow=true;parent.add(m);return m;}
 const deathEffectGeometry={ring:new THREE.TorusGeometry(1,.073,6,32),shard:new THREE.TetrahedronGeometry(1),hitRing:new THREE.TorusGeometry(1,.125,6,20),burst:new THREE.SphereGeometry(1,6,6)};
+const deathEffectMaterials=new Map();
+function deathEffectMaterial(key,create){let material=deathEffectMaterials.get(key);if(!material){material=create();deathEffectMaterials.set(key,material);}return material;}
 const slashTextureCache=new Map();
 function slashTexture(color){
  const key=String(color||'#39dfff');
@@ -2367,8 +2369,8 @@ releaseWave(){if(this.swordCharge<3){this.onToast?.('剑气蓄力 '+this.swordCh
   this.waves.push({group,dir,life:1.0,hit:new Set(),speed:30,color:this.swordColor,spin:.24});this.onToast?.('三连斩蓄满！彩色剑气释放！');this.updateUI();
  }
  clearScreen(){if(this.swordCharge<3){this.onToast?.('清屏能量未满：先完成三次斩击');return;}this.swordCharge=0;for(const e of this.enemies){if(!e.dead)this.damageEnemy(e,9999);}this.hp=this.maxHp;this.burst(this.player.root.position,this.swordColor,36);this.onToast?.('奥义·万象归斩！全屏清除，生命回满');this.updateUI();}
- hitImpact(position,color){const center=position.clone().add(new THREE.Vector3(0,1.25,0));const ring=new THREE.Mesh(deathEffectGeometry.hitRing,new THREE.MeshBasicMaterial({color,transparent:true,opacity:.95,blending:THREE.AdditiveBlending,depthWrite:false}));ring.scale.setScalar(.28);ring.position.copy(center);ring.quaternion.setFromUnitVectors(new THREE.Vector3(0,0,1),new THREE.Vector3(.25,.55,1).normalize());this.scene.add(ring);this.particles.push({mesh:ring,vel:new THREE.Vector3(0,.8,0),life:.22});this.burst(center,color,10);}
-  burst(position,color,count){for(let i=0;i<count;i++){const m=new THREE.Mesh(deathEffectGeometry.burst,new THREE.MeshBasicMaterial({color,transparent:true}));m.scale.setScalar(.035+Math.random()*.055);m.position.copy(position);this.scene.add(m);this.particles.push({mesh:m,vel:new THREE.Vector3((Math.random()-.5)*12,Math.random()*9,(Math.random()-.5)*12),life:.8});}}
+ hitImpact(position,color){const center=position.clone().add(new THREE.Vector3(0,1.25,0));const ring=new THREE.Mesh(deathEffectGeometry.hitRing,deathEffectMaterial('hit-'+color,()=>new THREE.MeshBasicMaterial({color,transparent:true,opacity:.95,blending:THREE.AdditiveBlending,depthWrite:false})));ring.scale.setScalar(.28);ring.position.copy(center);ring.quaternion.setFromUnitVectors(new THREE.Vector3(0,0,1),new THREE.Vector3(.25,.55,1).normalize());this.scene.add(ring);this.particles.push({mesh:ring,vel:new THREE.Vector3(0,.8,0),life:.22});this.burst(center,color,10);}
+  burst(position,color,count){for(let i=0;i<count;i++){const m=new THREE.Mesh(deathEffectGeometry.burst,deathEffectMaterial('burst-'+color,()=>new THREE.MeshBasicMaterial({color,transparent:true})));m.scale.setScalar(.035+Math.random()*.055);m.position.copy(position);this.scene.add(m);this.particles.push({mesh:m,vel:new THREE.Vector3((Math.random()-.5)*12,Math.random()*9,(Math.random()-.5)*12),life:.8});}}
  // White-hot impact flash on the actual rig materials. This reads much more
  // strongly than a floating spark alone, especially against the dark street.
  flashEnemy(e,color,killed=false){
@@ -2397,10 +2399,10 @@ releaseWave(){if(this.swordCharge<3){this.onToast?.('剑气蓄力 '+this.swordCh
   this.particles.push({mesh:ring,vel:new THREE.Vector3(),life:.55,maxLife:.55,expand:7.5,fade:true,baseOpacity:.92,gravity:0});
   for(let i=0;i<20;i++){
    const life=.5+Math.random()*.35;
-   const shardColor=i%4===0?'#eaffff':accent;const shard=new THREE.Mesh(deathEffectGeometry.shard,new THREE.MeshBasicMaterial({color:shardColor,transparent:true,opacity:.95,blending:THREE.AdditiveBlending,depthWrite:false}));shard.scale.setScalar(.03+Math.random()*.045);
+   const shardColor=i%4===0?'#eaffff':accent;const shard=new THREE.Mesh(deathEffectGeometry.shard,deathEffectMaterial('shard-'+shardColor,()=>new THREE.MeshBasicMaterial({color:shardColor,transparent:true,opacity:.95,blending:THREE.AdditiveBlending,depthWrite:false})));shard.scale.setScalar(.03+Math.random()*.045);
    shard.position.set(origin.x+(Math.random()-.5)*.55,origin.y+.35+Math.random()*1.35,origin.z+(Math.random()-.5)*.55);
    this.scene.add(shard);
-   this.particles.push({mesh:shard,vel:new THREE.Vector3((Math.random()-.5)*4.2,1.4+Math.random()*3.4,(Math.random()-.5)*4.2),life,maxLife:life,gravity:4.5,spin:new THREE.Vector3((Math.random()-.5)*16,(Math.random()-.5)*16,(Math.random()-.5)*16),fade:true,baseOpacity:.95});
+   this.particles.push({mesh:shard,vel:new THREE.Vector3((Math.random()-.5)*4.2,1.4+Math.random()*3.4,(Math.random()-.5)*4.2),life,maxLife:life,gravity:4.5,spin:new THREE.Vector3((Math.random()-.5)*16,(Math.random()-.5)*16,(Math.random()-.5)*16),fade:false,baseOpacity:.95});
   }
  }
  // Boss phase change gets a proper cinematic beat: camera punch, a bright
