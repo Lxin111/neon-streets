@@ -1592,6 +1592,23 @@ export class FighterGame{
    for(let i=0;i<3;i++){const plate=new THREE.Mesh(new THREE.BoxGeometry(.18,.24,.07),armor);plate.position.set(side*(.35+i*.035),1.28-i*.24,-.16);plate.rotation.z=side*.12;plate.castShadow=true;root.add(plate);}
   }
   const core=new THREE.Mesh(new THREE.OctahedronGeometry(type===3?.2:.14,2),trim);core.position.set(0,1.35,-.23);root.add(core);
+  // Precision reactor bezel: concentric machined rings and indexed fasteners
+  // give the central weakpoint a manufactured assembly rather than a lone gem.
+  const reactorBezel=new THREE.Mesh(new THREE.TorusGeometry(type===3?.245:.19,.018,10,48),armor);
+  reactorBezel.position.set(0,1.35,-.315);root.add(reactorBezel);
+  const reactorInner=new THREE.Mesh(new THREE.TorusGeometry(type===3?.205:.145,.008,8,40),trim);
+  reactorInner.position.set(0,1.35,-.326);root.add(reactorInner);
+  for(let i=0;i<8;i++){
+   const angle=i*Math.PI/4,radius=type===3?.245:.19;
+   const indexMark=new THREE.Mesh(new THREE.BoxGeometry(.025,.009,.012),trim);
+   indexMark.position.set(Math.cos(angle)*radius,1.35+Math.sin(angle)*radius,-.337);
+   indexMark.rotation.z=angle;root.add(indexMark);
+   if(i%2===0){
+    const fastener=new THREE.Mesh(new THREE.SphereGeometry(.012,8,6),rearDark);
+    fastener.position.set(Math.cos(angle)*(radius+.035),1.35+Math.sin(angle)*(radius+.035),-.32);
+    root.add(fastener);
+   }
+  }
   if(type===2){
    const chest=new THREE.Mesh(new THREE.BoxGeometry(.58,.62,.13),armor);chest.position.set(0,1.48,-.2);chest.rotation.x=-.08;chest.castShadow=true;root.add(chest);
    for(let row=0;row<3;row++)for(const side of [-1,1]){const scale=new THREE.Mesh(new THREE.SphereGeometry(.14,16,12),trim);scale.scale.set(1.25,.58,.32);scale.position.set(side*(.19+row*.025),1.32-row*.17,-.29);scale.rotation.z=side*.12;root.add(scale);}
