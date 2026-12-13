@@ -401,7 +401,7 @@ function makeOtherBoss(scene,type){
   5:{base:'#303b45',trim:'#d1b77d',glow:'#8ce9ff',dark:'#141b24'}  // Death Knight
  };
  const p=palettes[type]||palettes[2], organic=type===2||type===4;
- const base=texturedMat(p.base,type===2?'skin':organic?'stone':'metal',420+type,type===2?.88:.72,type===2?.02:organic?.78:.36);
+ const base=type===2?mat(p.base,.88,.02):texturedMat(p.base,organic?'stone':'metal',420+type,.72,organic?.78:.36);
  const dark=mat(p.dark,.34,.72),trim=mat(p.trim,.24,.82);
  const glow=new THREE.MeshStandardMaterial({color:p.glow,emissive:p.glow,emissiveIntensity:2.2,metalness:.28,roughness:.2});
  const part=(geo,material,pos,scale,rot,parent=root)=>{const m=new THREE.Mesh(geo,material);m.position.set(...pos);if(scale)m.scale.set(...scale);if(rot)m.rotation.set(...rot);m.castShadow=true;m.receiveShadow=true;parent.add(m);return m;};
