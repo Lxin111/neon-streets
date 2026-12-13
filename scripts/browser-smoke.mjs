@@ -18,6 +18,23 @@ try {
   browser = await chromium.launch({ headless: true, args: ['--no-sandbox', '--enable-webgl', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--disable-dev-shm-usage'] });
   const context = await browser.newContext({ viewport: { width: 1365, height: 768 } });
   page = await context.newPage();
+  // WebGL screenshots can stall Chromium's software compositor on CI even
+  // after the game has rendered correctly. Keep evidence capture best-effort:
+  // it must never turn a successful runtime check into a failed smoke test.
+  const nativeScreenshot = page.screenshot.bind(page);
+  page.screenshot = async (options = {}) => {
+    try {
+      return await nativeScreenshot({
+        timeout: 12000,
+        animations: 'disabled',
+        caret: 'hide',
+        ...options
+      });
+    } catch (error) {
+      console.warn('SCREENSHOT_SKIPPED: ' + (options.path || 'unnamed') + ' — ' + (error?.message || error));
+      return null;
+    }
+  };
   page.on('pageerror', error => pageErrors.push(error.stack || error.message));
   page.on('console', message => { if (message.type() === 'error') consoleErrors.push(message.text()); });
   await page.goto(baseURL + '?test=1', { waitUntil: 'domcontentloaded', timeout: 60000 });
