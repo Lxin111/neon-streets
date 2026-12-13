@@ -497,7 +497,7 @@ function makeOtherBoss(scene,type){
   for(const side of [-1,1]){part(new THREE.CylinderGeometry(.16,.22,.9,12),dark,[side*.92,2.34,.18],[1,1,1],[Math.PI/2,0,0]);part(new THREE.TorusGeometry(.17,.04,8,18),glow,[side*.92,2.34,-.29],[1,1,1],[Math.PI/2,0,0]);}
  }
  if(type===5){
-  // Heavy greatsword silhouette fixed to the back.
+  // Back-mounted scabbard plus a second greatsword locked into the right gauntlet.
   const sword=new THREE.Group();sword.position.set(.55,1.45,.48);sword.rotation.z=-.18;root.add(sword);
   const swordShape=new THREE.Shape();swordShape.moveTo(-.08,-.72);swordShape.lineTo(.08,-.72);swordShape.lineTo(.22,.72);swordShape.lineTo(0,1.24);swordShape.lineTo(-.22,.72);swordShape.closePath();
   const swordBlade=new THREE.ExtrudeGeometry(swordShape,{depth:.1,bevelEnabled:true,bevelSegments:3,bevelSize:.035,bevelThickness:.025,steps:1});swordBlade.translate(0,0,-.05);
@@ -505,6 +505,12 @@ function makeOtherBoss(scene,type){
   part(new THREE.BoxGeometry(.64,.12,.18),dark,[0,-.55,0],null,null,sword);
   for(let i=0;i<5;i++)part(new THREE.SphereGeometry(.035,8,6),glow,[0,-.42+i*.34,-.075],null,null,sword);
   part(new THREE.ConeGeometry(.12,.5,4),glow,[0,1.28,0],[1,1,1],[Math.PI,0,0],sword);
+  const heldSword=new THREE.Group();heldSword.position.set(.08,-1.12,-.14);heldSword.rotation.z=-.12;armR.add(heldSword);
+  part(new THREE.BoxGeometry(.16,1.45,.08),trim,[0,.62,0],null,null,heldSword);
+  part(new THREE.ConeGeometry(.12,.38,4),glow,[0,1.53,0],[1,1,1],[Math.PI,0,0],heldSword);
+  part(new THREE.BoxGeometry(.58,.12,.18),dark,[0,-.1,0],null,null,heldSword);
+  part(new THREE.CylinderGeometry(.052,.06,.34,10),dark,[0,-.32,0],null,null,heldSword);
+  for(let i=0;i<4;i++)part(new THREE.TorusGeometry(.058,.012,6,14),trim,[0,-.2-i*.07,0],[1,1,1],[Math.PI/2,0,0],heldSword);
  }
  if(type===4){
   // Floating ember motes and a segmented halo.
@@ -1390,7 +1396,7 @@ initMinimap(){
   // Boss holds its attack distance instead of orbiting and reversing around the player.
   if(toward.lengthSq()>.0001&&dist>stop+.08){toward.normalize();this.moveEnemyToward(e,toward.multiplyScalar(Math.min(bossSpeed*dt,dist-stop)),e.spider?1.35:e.bossType===0?1.05:.95);}
   rig.anim=(rig.anim||0)+dt*(dist>stop?5.2:2.2);const stride=Math.sin(rig.anim)*.32;if(rig.legL)rig.legL.rotation.x=stride;if(rig.legR)rig.legR.rotation.x=-stride;
-  if(rig.armL)rig.armL.rotation.x=THREE.MathUtils.damp(rig.armL.rotation.x,Math.sin(phase*1.6)*.08,4,dt);if(rig.armR)rig.armR.rotation.x=THREE.MathUtils.damp(rig.armR.rotation.x,Math.sin(phase*1.6+1)*.08,4,dt);
+  if(rig.armL)rig.armL.rotation.x=THREE.MathUtils.damp(rig.armL.rotation.x,Math.sin(phase*1.6)*.08,4,dt);if(rig.armR){rig.armR.rotation.x=THREE.MathUtils.damp(rig.armR.rotation.x,Math.sin(phase*1.6+1)*.08,4,dt);rig.armR.rotation.z=THREE.MathUtils.damp(rig.armR.rotation.z,0,4,dt);}
   if(e.spider&&rig.legs)for(const leg of rig.legs){const a=leg.userData.phase||0;leg.rotation.z=Math.sin(phase*4+a)*.13;leg.rotation.x=Math.cos(phase*4+a)*.08;}
   e.weakpointOpen=false;const cadence=e.enraged?.72:1;
   if(e.bossType===0){
@@ -1413,7 +1419,7 @@ initMinimap(){
    if(e.riftWindup>0){e.riftWindup=Math.max(0,e.riftWindup-dt);e.weakpointOpen=true;rig.armL.rotation.x=-1.4;rig.armR.rotation.x=-1.4;if(e.riftWindup===0){this.bossAreaPulse(e,{radius:8.4,color:'#ff3c76',damage:39,message:'深渊魔王：深渊裂隙吞没周围！'});e.weakpointOpen=false;}}
    else if(e.attack<=0&&dist<10){e.attack=3.4*cadence;e.riftWindup=.95;this.onToast?.('深渊魔王开启地面裂隙！');}
   }else if(e.bossType===5){
-   if(e.cleaveWindup>0){e.cleaveWindup=Math.max(0,e.cleaveWindup-dt);e.weakpointOpen=true;rig.armR.rotation.x=-1.55;rig.armR.rotation.z=-.28;if(e.cleaveWindup===0){this.bossAreaPulse(e,{radius:5.8,color:'#8ce9ff',damage:46,frontCone:true,message:'死亡骑士：霜钢巨剑横扫！'});e.weakpointOpen=false;}}
+   if(e.cleaveWindup>0){e.cleaveWindup=Math.max(0,e.cleaveWindup-dt);e.weakpointOpen=true;rig.armR.rotation.x=-1.55;rig.armR.rotation.z=-.88;if(e.cleaveWindup===0){this.bossAreaPulse(e,{radius:5.8,color:'#8ce9ff',damage:46,frontCone:true,message:'死亡骑士：霜钢巨剑横扫！'});e.weakpointOpen=false;}}
    else if(e.attack<=0&&dist<6.8){e.attack=3.15*cadence;e.cleaveWindup=.8;this.onToast?.('死亡骑士举起巨剑，准备横斩！');}
   }
   if(e._lastWeakpoint!==e.weakpointOpen||e._lastPhase!==(e.enraged?2:1)){e._lastWeakpoint=e.weakpointOpen;e._lastPhase=e.enraged?2:1;this.onBoss?.({hp:e.hp,maxHp:e.maxHp,show:true,phase:e._lastPhase,weakpoint:e.weakpointOpen});}
