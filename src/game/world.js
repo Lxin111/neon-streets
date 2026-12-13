@@ -5,6 +5,7 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { SSAOPass } from 'three/addons/postprocessing/SSAOPass.js';
 
 
 const yieldToUI = () => new Promise(resolve => {
@@ -99,7 +100,8 @@ function detailedSurface(color,kind='concrete',seed=1,roughness=.82,metalness=0)
   const pbr=pbrTextureSets[kind]||(kind==='brick'?pbrTextureSets.concrete:null);
   if(pbr?.diff){
     const cloneMap=source=>source||null;
-    const material=new THREE.MeshStandardMaterial({color:new THREE.Color(color),map:cloneMap(pbr.diff),normalMap:cloneMap(pbr.normal),roughnessMap:cloneMap(pbr.rough),bumpMap:cloneMap(pbr.height),metalnessMap:cloneMap(pbr.metal),normalScale:new THREE.Vector2(kind==='asphalt'?.82:.96,kind==='asphalt'?.82:.96),bumpScale:kind==='asphalt'?.028:kind==='metal'?.012:.018,roughness,metalness});
+    const MaterialClass=kind==='asphalt'?THREE.MeshPhysicalMaterial:THREE.MeshStandardMaterial;
+    const material=new MaterialClass({color:new THREE.Color(color),map:cloneMap(pbr.diff),normalMap:cloneMap(pbr.normal),roughnessMap:cloneMap(pbr.rough),bumpMap:cloneMap(pbr.height),metalnessMap:cloneMap(pbr.metal),normalScale:new THREE.Vector2(kind==='asphalt'?.92:.96,kind==='asphalt'?.92:.96),bumpScale:kind==='asphalt'?.034:kind==='metal'?.012:.018,roughness,metalness,...(kind==='asphalt'?{clearcoat:.28,clearcoatRoughness:.22}: {})});
     materialCache.set(key,material);return material;
   }
   const size=512,canvas=document.createElement('canvas');canvas.width=canvas.height=size;const ctx=canvas.getContext('2d');ctx.fillStyle=color;ctx.fillRect(0,0,size,size);
@@ -107,12 +109,21 @@ function detailedSurface(color,kind='concrete',seed=1,roughness=.82,metalness=0)
   const img=ctx.getImageData(0,0,size,size),data=img.data;
   for(let i=0;i<data.length;i+=4){const n=(rand()-.5)*(kind==='asphalt'?54:kind==='bark'?48:kind==='foliage'?68:kind==='metal'?25:42);data[i]=THREE.MathUtils.clamp(data[i]+n,0,255);data[i+1]=THREE.MathUtils.clamp(data[i+1]+n,0,255);data[i+2]=THREE.MathUtils.clamp(data[i+2]+n,0,255);}ctx.putImageData(img,0,0);
   if(kind==='asphalt'){
-    for(let i=0;i<2600;i++){const x=rand()*size,y=rand()*size,r=.35+rand()*2.2;ctx.fillStyle=rand()>.5?'rgba(225,226,216,.12)':'rgba(5,10,14,.22)';ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fill();}
-    ctx.strokeStyle='rgba(8,12,15,.42)';ctx.lineWidth=1.5;for(let i=0;i<18;i++){let x=rand()*size,y=rand()*size;ctx.beginPath();ctx.moveTo(x,y);for(let k=0;k<5;k++){x+=(rand()-.5)*45;y+=rand()*28;ctx.lineTo(x,y);}ctx.stroke();}
-    ctx.fillStyle='rgba(205,210,204,.12)';for(let i=0;i<35;i++){ctx.fillRect(rand()*size,rand()*size,2+rand()*12,1);}
+    // Aggregate, tyre scuff, patched repairs and thin oil films give the road
+    // several readable scales of detail instead of uniform procedural noise.
+    for(let i=0;i<4200;i++){const x=rand()*size,y=rand()*size,r=.25+rand()*2.1;ctx.fillStyle=rand()>.5?'rgba(225,226,216,.14)':'rgba(5,10,14,.26)';ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fill();}
+    for(let i=0;i<22;i++){const x=rand()*size,y=rand()*size,rx=12+rand()*42,ry=5+rand()*19;ctx.fillStyle=rand()>.5?'rgba(8,13,17,.24)':'rgba(105,113,112,.12)';ctx.beginPath();ctx.ellipse(x,y,rx,ry,rand()*Math.PI,0,Math.PI*2);ctx.fill();}
+    for(let i=0;i<14;i++){const x=rand()*size,y=rand()*size;ctx.strokeStyle='rgba(4,8,12,.22)';ctx.lineWidth=2+rand()*5;ctx.beginPath();ctx.moveTo(x,y);ctx.bezierCurveTo(x+28,y+6,x+54,y-7,x+92,y+5);ctx.stroke();}
+    ctx.strokeStyle='rgba(8,12,15,.48)';ctx.lineWidth=1.5;for(let i=0;i<24;i++){let x=rand()*size,y=rand()*size;ctx.beginPath();ctx.moveTo(x,y);for(let k=0;k<5;k++){x+=(rand()-.5)*45;y+=rand()*28;ctx.lineTo(x,y);}ctx.stroke();}
+    ctx.fillStyle='rgba(205,210,204,.14)';for(let i=0;i<60;i++){ctx.fillRect(rand()*size,rand()*size,2+rand()*12,1);}
   }else if(kind==='concrete'){
-    ctx.strokeStyle='rgba(17,25,30,.24)';ctx.lineWidth=2;for(let i=0;i<14;i++){const x=rand()*size,y=rand()*size;ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x+(rand()-.5)*100,y+(rand()-.5)*85);ctx.stroke();}
-    for(let i=0;i<160;i++){ctx.fillStyle=rand()>.5?'rgba(245,245,232,.16)':'rgba(10,16,20,.17)';ctx.fillRect(rand()*size,rand()*size,2+rand()*8,2+rand()*6);}
+    // Concrete gets subtle water run-off, soot at panel joints, chipped edges
+    // and hairline cracks. The low opacity keeps it natural at street distance.
+    const grime=ctx.createLinearGradient(0,0,0,size);grime.addColorStop(0,'rgba(5,11,16,.18)');grime.addColorStop(.12,'rgba(5,11,16,.035)');grime.addColorStop(.82,'rgba(5,11,16,0)');grime.addColorStop(1,'rgba(5,11,16,.12)');ctx.fillStyle=grime;ctx.fillRect(0,0,size,size);
+    for(let i=0;i<34;i++){const x=rand()*size,y=rand()*size,w=3+rand()*18,h=22+rand()*120;ctx.fillStyle=rand()>.5?'rgba(7,13,18,.09)':'rgba(190,190,176,.07)';ctx.fillRect(x,y,w,h);}
+    for(let i=0;i<14;i++){const x=rand()*size,y=rand()*size,r=8+rand()*28;const stain=ctx.createRadialGradient(x,y,1,x,y,r);stain.addColorStop(0,'rgba(5,10,14,.13)');stain.addColorStop(1,'rgba(5,10,14,0)');ctx.fillStyle=stain;ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fill();}
+    ctx.strokeStyle='rgba(17,25,30,.24)';ctx.lineWidth=2;for(let i=0;i<20;i++){const x=rand()*size,y=rand()*size;ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x+(rand()-.5)*100,y+(rand()-.5)*85);ctx.stroke();}
+    for(let i=0;i<210;i++){ctx.fillStyle=rand()>.5?'rgba(245,245,232,.16)':'rgba(10,16,20,.19)';ctx.fillRect(rand()*size,rand()*size,2+rand()*8,2+rand()*6);}
     ctx.strokeStyle='rgba(12,20,26,.25)';ctx.lineWidth=3;for(let y=128;y<size;y+=128){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(size,y);ctx.stroke();}
   }else if(kind==='wood'){
     for(let i=0;i<95;i++){const y=rand()*size;ctx.strokeStyle=rand()>.5?'rgba(25,14,8,.2)':'rgba(235,190,125,.17)';ctx.lineWidth=.5+rand()*3;ctx.beginPath();ctx.moveTo(0,y);ctx.bezierCurveTo(130,y+(rand()-.5)*18,360,y+(rand()-.5)*18,size,y+(rand()-.5)*10);ctx.stroke();}
@@ -131,7 +142,8 @@ function detailedSurface(color,kind='concrete',seed=1,roughness=.82,metalness=0)
   const normalData=new Uint8Array(size*size*4),heightAt=(x,y)=>{const px=(y*size+x)*4;return bump.data[px]/255;},normalStrength=kind==='asphalt'?3.8:kind==='metal'?1.8:3.1;
   for(let y=0;y<size;y++)for(let x=0;x<size;x++){const dx=(heightAt((x+1)%size,y)-heightAt((x+size-1)%size,y))*normalStrength,dy=(heightAt(x,(y+1)%size)-heightAt(x,(y+size-1)%size))*normalStrength,nx=-dx,ny=-dy,nz=1,len=Math.hypot(nx,ny,nz)||1,idx=(y*size+x)*4;normalData[idx]=Math.round((nx/len*.5+.5)*255);normalData[idx+1]=Math.round((ny/len*.5+.5)*255);normalData[idx+2]=Math.round((nz/len*.5+.5)*255);normalData[idx+3]=255;}
   const normalMap=new THREE.DataTexture(normalData,size,size,THREE.RGBAFormat);normalMap.wrapS=normalMap.wrapT=THREE.RepeatWrapping;normalMap.repeat.copy(map.repeat);normalMap.needsUpdate=true;
-  const material=new THREE.MeshStandardMaterial({color:'#ffffff',map,bumpMap,normalMap,normalScale:new THREE.Vector2(.42,.42),bumpScale:kind==='metal'?.02:kind==='foliage'?.025:kind==='asphalt'?.055:.04,roughness,roughnessMap:bumpMap,metalness});materialCache.set(key,material);return material;
+  const MaterialClass=kind==='asphalt'?THREE.MeshPhysicalMaterial:THREE.MeshStandardMaterial;
+  const material=new MaterialClass({color:'#ffffff',map,bumpMap,normalMap,normalScale:new THREE.Vector2(kind==='asphalt'?.58:.42,kind==='asphalt'?.58:.42),bumpScale:kind==='metal'?.02:kind==='foliage'?.025:kind==='asphalt'?.062:.04,roughness,roughnessMap:bumpMap,metalness,...(kind==='asphalt'?{clearcoat:.32,clearcoatRoughness:.2}: {})});materialCache.set(key,material);return material;
 }
 function box(w, h, d, material, x, y, z, group) {
   const key = [w, h, d].join('|');
@@ -958,9 +970,10 @@ export async function createWorld(onProgress = () => {}) {
   for (let x = -48; x <= 48; x += 5) box(2.1, .025, .12, lane, x, .09, 0, city);
   // Puddles are simple meshes with clear-coat reflections: cheap, but they
   // read as genuine wet asphalt under the neon instead of a flat dark plane.
-  const puddleMaterial = new THREE.MeshStandardMaterial({
-    color: '#071018', roughness: .06, metalness: .62,
-    envMapIntensity: 1.5, transparent: true, opacity: .74, depthWrite: false
+  const puddleMaterial = new THREE.MeshPhysicalMaterial({
+    color: '#071018', roughness: .075, metalness: .58, clearcoat: .92,
+    clearcoatRoughness: .075, envMapIntensity: 1.8,
+    transparent: true, opacity: .78, depthWrite: false
   });
   const puddles = [[-3.4,-6.2,1.7,1.05,.4],[4.2,-3.1,1.25,.8,-.7],[-5.6,2.8,2.1,1.2,.2],[2.9,5.4,1.45,.9,1.1],[-1.8,8.2,1.8,.7,-.3],[7.9,-7.4,1.5,1.1,.9],[-8,7,1.3,.85,-.9],[.8,1.6,1.1,.6,.3]];
   const puddleMeshes = [];
@@ -972,9 +985,9 @@ export async function createWorld(onProgress = () => {}) {
       // the lightweight PBR path.
       const mirrorWater = new Reflector(new THREE.PlaneGeometry(2, 2), {
         clipBias: .003,
-        textureWidth: 512,
-        textureHeight: 512,
-        color: new THREE.Color('#8da5b4')
+        textureWidth: 768,
+        textureHeight: 768,
+        color: new THREE.Color('#a8bbc8')
       });
       mirrorWater.rotation.x = -Math.PI / 2;
       mirrorWater.rotation.z = rot;
@@ -1196,6 +1209,14 @@ export async function createWorld(onProgress = () => {}) {
   await yieldToUI();
   const composer=new EffectComposer(renderer);
   composer.addPass(new RenderPass(scene,camera));
+  // Screen-space AO grounds feet, curb edges, props and facade recesses with
+  // contact shading. It is reserved for the high preset to protect frame time.
+  const ssaoPass=new SSAOPass(scene,camera,innerWidth,innerHeight);
+  ssaoPass.kernelRadius=9;
+  ssaoPass.minDistance=.0015;
+  ssaoPass.maxDistance=.12;
+  ssaoPass.enabled=!softwareRenderer;
+  composer.addPass(ssaoPass);
   const bloomPass=new UnrealBloomPass(new THREE.Vector2(innerWidth,innerHeight),.46,.6,.86);
   bloomPass.enabled=!softwareRenderer;
   composer.addPass(bloomPass);
@@ -1232,8 +1253,9 @@ export async function createWorld(onProgress = () => {}) {
     }
     environment.sun.shadow.needsUpdate = true;
     bloomPass.enabled = !softwareRenderer && qualityName !== 'performance';
+    ssaoPass.enabled = !softwareRenderer && qualityName === 'high';
     renderer.shadowMap.needsUpdate = true;
-    return { quality: qualityName, resolution: resolutionMode, pixelRatio: ratio, shadows, bloom: bloomPass.enabled };
+    return { quality: qualityName, resolution: resolutionMode, pixelRatio: ratio, shadows, bloom: bloomPass.enabled, ambientOcclusion: ssaoPass.enabled };
   };
   const setResolution = mode => {
     resolutionMode = ['auto','1080p','1440p','2160p'].includes(mode) ? mode : 'auto';
@@ -1275,6 +1297,7 @@ export async function createWorld(onProgress = () => {}) {
       textures: renderer.info.memory.textures,
       programs: renderer.info.programs?.length ?? 0,
       bloom: bloomPass.enabled,
+      ambientOcclusion: ssaoPass.enabled,
       shadows: renderer.shadowMap.enabled,
       shadowAutoUpdate: environment.sun.shadow.autoUpdate,
       daylight: environment.daylight,
