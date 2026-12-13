@@ -395,7 +395,7 @@ function makeOtherBoss(scene,type){
  const root=new THREE.Group();scene.add(root);
  const palettes={
   1:{base:'#22212a',trim:'#9e4654',glow:'#ef3853',dark:'#08090e'}, // Ghost Queen
-  2:{base:'#71865a',trim:'#c8d994',glow:'#dfff72',dark:'#283820'}, // Mutant Beast
+  2:{base:'#98918c',trim:'#51464b',glow:'#ff405b',dark:'#171519'}, // Mutant Beast
   3:{base:'#25313c',trim:'#a6bac9',glow:'#ff9a3d',dark:'#101a24'}, // Mech Commander
   4:{base:'#26152f',trim:'#c15bff',glow:'#ff3c76',dark:'#100b1c'}, // Abyss Demon
   5:{base:'#303b45',trim:'#d1b77d',glow:'#8ce9ff',dark:'#141b24'}  // Death Knight
@@ -477,7 +477,7 @@ function makeOtherBoss(scene,type){
  const eyeSocket=mat('#090d14',.42,.38);
  const eyeMats={
   1:new THREE.MeshStandardMaterial({color:'#ffd5db',emissive:'#ff264c',emissiveIntensity:1.7,metalness:.28,roughness:.18}),
-  2:new THREE.MeshStandardMaterial({color:'#dfff9d',emissive:'#a4ff30',emissiveIntensity:1.5,metalness:.1,roughness:.3}),
+  2:new THREE.MeshStandardMaterial({color:'#ffc0c6',emissive:'#ff304f',emissiveIntensity:1.8,metalness:.1,roughness:.3}),
   3:new THREE.MeshStandardMaterial({color:'#ffca7a',emissive:'#ff8731',emissiveIntensity:1.65,metalness:.45,roughness:.2}),
   4:new THREE.MeshStandardMaterial({color:'#ffb0c9',emissive:'#ff1d64',emissiveIntensity:2,metalness:.25,roughness:.18}),
   5:new THREE.MeshStandardMaterial({color:'#c6f4ff',emissive:'#65d9ff',emissiveIntensity:1.35,metalness:.65,roughness:.2})
