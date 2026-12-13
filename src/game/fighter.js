@@ -550,8 +550,8 @@ function makeOtherBoss(scene,type){
   const points=[new THREE.Vector3(0,0,0),new THREE.Vector3(.04,-.12,.42),new THREE.Vector3(.18,-.18,.92),new THREE.Vector3(.12,.02,1.38),new THREE.Vector3(-.16,.18,1.8)];
   const curve=new THREE.CatmullRomCurve3(points);
   const tailMesh=new THREE.Mesh(new THREE.TubeGeometry(curve,36,.16,12,false),base);tailMesh.castShadow=true;tail.add(tailMesh);
-  for(let i=0;i<5;i++){const p=curve.getPoint(.2+i*.145),tangent=curve.getTangent(.2+i*.145);const spike=part(new THREE.ConeGeometry(.095,.42,7),trim,p.toArray(),null,null,[0,0,0],tail);spike.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),tangent.clone().add(new THREE.Vector3(.1,.35,.1)).normalize());}
-  const stinger=part(new THREE.ConeGeometry(.18,.58,8),glow,points[4].toArray(),null,null,[0,0,0],tail);
+  for(let i=0;i<5;i++){const p=curve.getPoint(.2+i*.145),tangent=curve.getTangent(.2+i*.145);const spike=part(new THREE.ConeGeometry(.095,.42,7),trim,p.toArray(),null,null,tail);spike.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),tangent.clone().add(new THREE.Vector3(.1,.35,.1)).normalize());}
+  const stinger=part(new THREE.ConeGeometry(.18,.58,8),glow,points[4].toArray(),null,null,tail);
   stinger.rotation.x=Math.PI/2;root.userData.mutantTail=tail;
  }
  // Waist, layered skirt/armor and segmented legs.
