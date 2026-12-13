@@ -32,10 +32,12 @@ try {
  await nextFrame();
  setLoadingProgress(97,'正在载入真人扫描角色…');
  startupStage='载入普通敌人扫描模型';
- const modelLoadTask=game.loadRealisticEnemyModel(ratio=>setLoadingProgress(97+ratio*1.8,'正在载入真人扫描角色… '+Math.round(ratio*100)+'%')).then(loaded=>{if(!loaded)console.info('真人扫描模型暂不可用，继续使用普通敌人程序模型。');return loaded;}).catch(error=>{console.warn('真人扫描模型后台加载失败，游戏继续运行。',error);return false;});
+ let loadingScan=true;
+ const modelLoadTask=game.loadRealisticEnemyModel(ratio=>loadingScan&&setLoadingProgress(97+ratio*1.8,'正在载入真人扫描角色… '+Math.round(ratio*100)+'%')).then(loaded=>{if(!loaded)console.info('真人扫描模型暂不可用，继续使用普通敌人程序模型。');return loaded;}).catch(error=>{console.warn('真人扫描模型后台加载失败，游戏继续运行。',error);return false;});
  // Hold the loading screen until the scans are attached, but never let a bad
  // network block startup forever; the background task keeps running after 12 s.
  await Promise.race([modelLoadTask,new Promise(resolve=>setTimeout(()=>resolve(false),12000))]);
+ loadingScan=false;
  await nextFrame();
  setLoadingProgress(99,'正在预编译战斗着色器…');
  startupStage='预编译战斗着色器';
@@ -52,9 +54,10 @@ try {
  setLoadingProgress(99.3,'正在启动战斗系统与操作控制…');
  startupStage='启动游戏主循环';game.start();
  setLoadingProgress(100,'加载完成，进入街区！');
- await new Promise(resolve=>setTimeout(resolve,260));
+ await nextFrame();
  loading.classList.add('hidden');
  hud.classList.remove('hidden');
+ if(!game.bossActive)game.queueBossRig();
 } catch(error) {
  console.error('游戏启动失败：',error);
  loading.classList.remove('hidden');
@@ -156,7 +159,7 @@ qualitySetting.value=localStorage.getItem('ns_quality')||'high';resolutionSettin
 // internal resolution, lights, shadow/bloom state). Also available via ?perf=1.
 const perfHud=document.createElement('div');perfHud.id='perfHud';perfHud.className='perf-hud hidden';perfHud.style.cssText='position:fixed;left:14px;bottom:14px;z-index:40;padding:8px 11px;background:#04080fcc;border:1px solid #43e7ff3d;border-radius:7px;color:#9fe8ff;font:11px/1.6 ui-monospace,SFMono-Regular,Menlo,monospace;pointer-events:none;white-space:pre-line;backdrop-filter:blur(6px)';document.body.appendChild(perfHud);
 let perfHudVisible=false;
-const renderPerfHud=()=>{const f=game.getFrameStats?.(),r=game.world.getRenderStats?.();if(!f||!r)return;perfHud.textContent='FPS '+f.fps.toFixed(0)+'  ·  '+f.avgMs.toFixed(1)+' ms  ·  P95 '+f.p95Ms.toFixed(1)+' ms\n'+r.quality+'  ·  '+r.pixelRatio.toFixed(2)+'×  ·  '+r.buffer.width+'×'+r.buffer.height+'\nDraw '+r.calls+'  ·  '+(r.triangles/1000).toFixed(0)+'k tris  ·  '+r.lights.point+' point / '+r.lights.directional+' dir\nShadow '+(r.shadows?(r.shadowAutoUpdate?'on':'frozen'):'off')+'  ·  Bloom '+(r.bloom?'on':'off');};
+const renderPerfHud=()=>{const f=game.getFrameStats?.(),r=game.world.getRenderStats?.();if(!f||!r)return;perfHud.textContent='FPS '+f.fps.toFixed(0)+'  ·  '+f.avgMs.toFixed(1)+' ms  ·  P95 '+f.p95Ms.toFixed(1)+' ms\n'+r.quality+'  ·  '+r.pixelRatio.toFixed(2)+'×  ·  '+r.buffer.width+'×'+r.buffer.height+'\nDraw '+r.calls+'  ·  '+(r.triangles/1000).toFixed(0)+'k tris  ·  '+r.lights.point+' point / '+r.lights.directional+' dir\nShadow '+(r.shadows?(r.shadowAutoUpdate?'on':'frozen'):'off')+'  ·  Bloom '+(r.bloom?'on':'off')+'  ·  AO '+(r.ambientOcclusion?r.aoSize.join('×'):'off')+'\nPBR '+r.textureMs+' ms  ·  Mirror '+(r.mirror?'768²':'PBR')+'  ·  Boss '+(game.preparedBoss?'ready':'—');};
 const togglePerfHud=()=>{perfHudVisible=!perfHudVisible;perfHud.classList.toggle('hidden',!perfHudVisible);if(perfHudVisible)renderPerfHud();};
 window.addEventListener('keydown',event=>{if(event.code==='F3'){event.preventDefault();togglePerfHud();}});
 setInterval(()=>{if(perfHudVisible)renderPerfHud();},500);

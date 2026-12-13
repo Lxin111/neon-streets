@@ -17,15 +17,40 @@ const yieldToUI = () => new Promise(resolve => {
 
 // Reuse immutable materials and box geometries: the city contains thousands of facade details.
 const materialCache = new Map();
-const geometryCache = new Map();
+const cityCube = new THREE.BoxGeometry(1,1,1);
 // Boxes are collected and emitted as InstancedMesh batches to avoid thousands of draw calls.
 const batchesByGroup = new WeakMap();
 let pbrTextureSets = {};
+function streetWear(ctx,kind,size,rand){
+ ctx.save();ctx.scale(size/1024,size/1024);
+ if(kind==='asphalt'){
+  for(let j=0;j<6;j++){
+   const x=120+rand()*760,y=100+rand()*820;
+   ctx.fillStyle='rgba(15,22,29,.18)';ctx.strokeStyle='rgba(9,12,17,.33)';ctx.lineWidth=2;
+   ctx.beginPath();ctx.moveTo(x-63,y-27);ctx.lineTo(x+42,y-33);ctx.lineTo(x+54,y+27);ctx.lineTo(x-54,y+24);ctx.closePath();ctx.fill();ctx.stroke();
+   const oil=ctx.createRadialGradient(x,y,2,x,y,51);oil.addColorStop(0,'rgba(8,17,24,.42)');oil.addColorStop(.66,'rgba(61,49,88,.12)');oil.addColorStop(1,'rgba(47,115,125,0)');ctx.fillStyle=oil;ctx.fillRect(x-52,y-52,104,104);
+  }
+  for(let i=0;i<7800;i++){ctx.fillStyle=rand()<.5?'rgba(229,221,197,.24)':'rgba(9,15,18,.37)';ctx.fillRect(rand()*1024,rand()*1024,.5+rand()*1.7,.5+rand());}
+  for(const x of [198,490,711])for(let j=0;j<6;j++){
+   const dx=x+j*3;ctx.strokeStyle='rgba(9,11,17,.17)';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(dx,102);ctx.bezierCurveTo(dx+18,260,dx-25,515,dx+85,865);ctx.stroke();
+  }
+ }else if(!['concrete','brick','metal'].includes(kind)){ctx.restore();return;}
+ for(let i=0;i<29;i++){
+  let x=rand()*1024,y=rand()*1024;ctx.beginPath();ctx.moveTo(x,y);
+  for(let k=0;k<7;k++){x+=rand()*28-13;y+=rand()*15;ctx.lineTo(x,y);}
+  ctx.lineWidth=.45+rand()*1.25;ctx.strokeStyle='rgba(6,13,18,.32)';ctx.stroke();
+  if(kind!=='asphalt'){
+   const run=ctx.createLinearGradient(x,y,x,y+134);run.addColorStop(0,'rgba(44,37,26,.22)');run.addColorStop(1,'rgba(13,17,17,0)');ctx.fillStyle=run;ctx.fillRect(x,y,2+rand()*14,135);
+   ctx.fillStyle='rgba(208,202,188,.22)';for(let p=0;p<6;p++)ctx.fillRect(x+rand()*10,y+rand()*6,1+rand()*4,1.5);
+  }
+ }
+ ctx.restore();
+}
 function weatheredPbrDiffuse(sourceTexture, kind) {
   const source = sourceTexture?.image;
   if (!source) return sourceTexture;
-  const width = Math.min(2048, source.width || source.naturalWidth || 1024);
-  const height = Math.min(2048, source.height || source.naturalHeight || 1024);
+  const width=source.width,height=source.height;
+  if(kind==='wood'||kind==='bark')return sourceTexture;
   const canvas = document.createElement('canvas');
   canvas.width = width; canvas.height = height;
   const ctx = canvas.getContext('2d');
@@ -71,26 +96,49 @@ function weatheredPbrDiffuse(sourceTexture, kind) {
       ctx.lineWidth = .5 + rand() * 2; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + len, y + (rand() - .5) * 4); ctx.stroke();
     }
   }
+  streetWear(ctx,kind,width,rand);
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
   texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
   texture.repeat.copy(sourceTexture.repeat);
-  texture.anisotropy = 16;
+  texture.anisotropy=sourceTexture.anisotropy;
   texture.needsUpdate = true;
   return texture;
 }
 
-async function loadPbrTextureSets(onProgress=()=>{}) {
+async function loadPbrTextureSets(renderer,onProgress=()=>{}) {
+  const preset=localStorage.getItem('ns_quality')||'high';
+  const cap=Math.min(renderer.capabilities.maxTextureSize,renderer.softwareRenderer||preset==='performance'?1024:preset==='balanced'?2048:4096);
+  const aniso=Math.min(renderer.capabilities.getMaxAnisotropy(),cap===4096?8:4);
+  let upload=Promise.resolve();
+  async function decode(job){
+    const path=import.meta.env.BASE_URL+'textures/'+job.filename;
+    const limit=Math.min(cap,job.mapKind==='diff'||job.mapKind==='normal'?4096:1024);
+    if(typeof createImageBitmap==='function'){
+      const response=await fetch(path,{signal:AbortSignal.timeout(14500)});
+      if(!response.ok)throw Error('texture HTTP '+response.status);
+      const blob=await response.blob();
+      // Diffuse maps go through Canvas in upright orientation. Other maps need GPU-oriented pixels.
+      const bake=job.mapKind==='diff'&&!['bark','wood'].includes(job.kind);
+      const opts={colorSpaceConversion:'none',imageOrientation:bake?'none':'flipY',premultiplyAlpha:'none'};
+      let bitmap=await createImageBitmap(blob,opts);
+      if(bitmap.width>limit){const h=Math.max(1,Math.round(bitmap.height*limit/bitmap.width));bitmap.close();bitmap=await createImageBitmap(blob,{...opts,resizeWidth:limit,resizeHeight:h,resizeQuality:'high'});}
+      const texture=new THREE.Texture(bitmap);texture.flipY=false;texture.needsUpdate=true;return texture;
+    }
+    return new THREE.TextureLoader().loadAsync(path);
+  }
   try {
     const manifestSignal = typeof AbortSignal !== 'undefined' && AbortSignal.timeout ? AbortSignal.timeout(12000) : undefined;
     const response = await fetch(`${import.meta.env.BASE_URL}textures/pbr-manifest.json?v=2`, { cache: 'force-cache', signal: manifestSignal });
     if (!response.ok) { onProgress(5, '扫描材质不可用，使用程序化材质…'); return; }
     const manifest = await response.json();
-    const loader = new THREE.TextureLoader();
     const mapKinds = ['diff', 'normal', 'rough', 'height', 'metal'];
     const jobs = [];
     for (const [kind, files] of Object.entries(manifest.materials || {})) {
-      for (const mapKind of mapKinds) if (files[mapKind]) jobs.push({ kind, mapKind, filename: files[mapKind] });
+      for(const mapKind of mapKinds){
+        if(!files[mapKind]||(mapKind==='height'&&files.normal))continue;
+        jobs.push({kind,mapKind,filename:files[mapKind]});
+      }
     }
     const total = jobs.length;
     onProgress(3.2, `正在载入扫描材质 0/${total}…`);
@@ -107,13 +155,21 @@ async function loadPbrTextureSets(onProgress=()=>{}) {
         let timer;
         try {
           const texture = await Promise.race([
-            loader.loadAsync(`${import.meta.env.BASE_URL}textures/${job.filename}`),
+            decode(job),
             new Promise((_, reject) => { timer = setTimeout(() => reject(new Error('texture timeout: ' + job.filename)), 15000); })
           ]);
           texture.colorSpace = job.mapKind === 'diff' ? THREE.SRGBColorSpace : THREE.NoColorSpace;
           texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
-          texture.anisotropy = 16;
-          results[index] = { kind: job.kind, mapKind: job.mapKind, texture };
+          texture.anisotropy=aniso;
+          // One upload per frame, with network and decoding continuing in parallel.
+          const ready=upload.then(async()=>{
+            await yieldToUI();
+            const map=job.mapKind==='diff'?weatheredPbrDiffuse(texture,job.kind):texture;
+            if(map!==texture){texture.image.close?.();texture.dispose();}
+            renderer.initTexture(map);
+            results[index]={kind:job.kind,mapKind:job.mapKind,texture:map};
+          });
+          upload=ready.catch(()=>{});await ready;
         } catch (error) {
           console.warn('PBR map unavailable, falling back for this map: ' + job.filename, error);
           results[index] = null;
@@ -125,7 +181,7 @@ async function loadPbrTextureSets(onProgress=()=>{}) {
       }
     };
     // Limit concurrent image decode and GPU uploads to avoid startup stalls.
-    await Promise.all(Array.from({ length: Math.min(4, jobs.length) }, () => loadWorker()));
+    await Promise.all(Array.from({ length: Math.min(cap===4096?2:3, jobs.length) }, () => loadWorker()));
     const sets = {};
     for (const result of results) {
       if (!result) continue;
@@ -135,11 +191,8 @@ async function loadPbrTextureSets(onProgress=()=>{}) {
       const repeatX=kind==='bark'?1.2:kind==='asphalt'?3.4:2.2,repeatY=kind==='bark'?2.8:2.2;
       for (const texture of Object.values(maps)) texture.repeat.set(repeatX, repeatY);
     }
-    for (const [kind, maps] of Object.entries(sets)) {
-      if (maps.diff) maps.diff = weatheredPbrDiffuse(maps.diff, kind);
-    }
-    pbrTextureSets = Object.fromEntries(Object.entries(sets).filter(([, maps]) => maps.diff));
-    onProgress(5, '真实扫描 PBR 材质已载入…');
+    pbrTextureSets=Object.fromEntries(Object.entries(sets).filter(([,maps])=>maps.diff));
+    onProgress(10,'扫描材质已分帧上传');
   } catch (error) {
     pbrTextureSets = {};
     console.warn('Poly Haven PBR 材质不可用，使用程序化纹理回退。', error);
@@ -178,7 +231,7 @@ function detailedSurface(color,kind='concrete',seed=1,roughness=.82,metalness=0)
     for(let i=0;i<14;i++){const x=rand()*size,y=rand()*size;ctx.strokeStyle='rgba(4,8,12,.22)';ctx.lineWidth=2+rand()*5;ctx.beginPath();ctx.moveTo(x,y);ctx.bezierCurveTo(x+28,y+6,x+54,y-7,x+92,y+5);ctx.stroke();}
     ctx.strokeStyle='rgba(8,12,15,.48)';ctx.lineWidth=1.5;for(let i=0;i<24;i++){let x=rand()*size,y=rand()*size;ctx.beginPath();ctx.moveTo(x,y);for(let k=0;k<5;k++){x+=(rand()-.5)*45;y+=rand()*28;ctx.lineTo(x,y);}ctx.stroke();}
     ctx.fillStyle='rgba(205,210,204,.14)';for(let i=0;i<60;i++){ctx.fillRect(rand()*size,rand()*size,2+rand()*12,1);}
-  }else if(kind==='concrete'){
+  }else if(kind==='concrete'||kind==='brick'){
     // Concrete gets subtle water run-off, soot at panel joints, chipped edges
     // and hairline cracks. The low opacity keeps it natural at street distance.
     const grime=ctx.createLinearGradient(0,0,0,size);grime.addColorStop(0,'rgba(5,11,16,.18)');grime.addColorStop(.12,'rgba(5,11,16,.035)');grime.addColorStop(.82,'rgba(5,11,16,0)');grime.addColorStop(1,'rgba(5,11,16,.12)');ctx.fillStyle=grime;ctx.fillRect(0,0,size,size);
@@ -198,6 +251,7 @@ function detailedSurface(color,kind='concrete',seed=1,roughness=.82,metalness=0)
     ctx.strokeStyle='rgba(235,250,255,.16)';ctx.lineWidth=2;for(let y=0;y<size;y+=32){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(size,y);ctx.stroke();}
     ctx.fillStyle='rgba(0,0,0,.22)';for(let y=18;y<size;y+=64)for(let x=18;x<size;x+=64){ctx.beginPath();ctx.arc(x,y,3,0,Math.PI*2);ctx.fill();}
   }
+  streetWear(ctx,kind,size,rand);
   const map=new THREE.CanvasTexture(canvas);map.colorSpace=THREE.SRGBColorSpace;map.wrapS=map.wrapT=THREE.RepeatWrapping;map.repeat.set(kind==='bark'?1.2:kind==='asphalt'?3.4:2.2,kind==='bark'?2.8:2.2);map.anisotropy=16;
   const bumpCanvas=document.createElement('canvas');bumpCanvas.width=bumpCanvas.height=size;const bctx=bumpCanvas.getContext('2d');const source=ctx.getImageData(0,0,size,size),bump=bctx.createImageData(size,size);for(let i=0;i<source.data.length;i+=4){const v=(source.data[i]*.3+source.data[i+1]*.59+source.data[i+2]*.11);bump.data[i]=bump.data[i+1]=bump.data[i+2]=v;bump.data[i+3]=255;}bctx.putImageData(bump,0,0);
   const bumpMap=new THREE.CanvasTexture(bumpCanvas);bumpMap.wrapS=bumpMap.wrapT=THREE.RepeatWrapping;bumpMap.repeat.copy(map.repeat);bumpMap.anisotropy=16;
@@ -208,18 +262,13 @@ function detailedSurface(color,kind='concrete',seed=1,roughness=.82,metalness=0)
   const material=new MaterialClass({color:'#ffffff',map,bumpMap,normalMap,normalScale:new THREE.Vector2(kind==='asphalt'?.58:.42,kind==='asphalt'?.58:.42),bumpScale:kind==='metal'?.02:kind==='foliage'?.025:kind==='asphalt'?.062:.04,roughness,roughnessMap:bumpMap,metalness,...(kind==='asphalt'?{clearcoat:.32,clearcoatRoughness:.2}: {})});materialCache.set(key,material);return material;
 }
 function box(w, h, d, material, x, y, z, group) {
-  const key = [w, h, d].join('|');
-  if (!geometryCache.has(key)) geometryCache.set(key, new THREE.BoxGeometry(w, h, d));
-  let batches = batchesByGroup.get(group);
-  if (!batches) { batches = new Map(); batchesByGroup.set(group, batches); }
-  const geometry = geometryCache.get(key);
-  const batchKey = geometry.uuid + '|' + material.uuid;
-  let batch = batches.get(batchKey);
-  if (!batch) { batch = { geometry, material, matrices: [] }; batches.set(batchKey, batch); }
-  const transform = new THREE.Object3D();
-  transform.position.set(x, y, z);
-  transform.updateMatrix();
-  batch.matrices.push(transform.matrix.clone());
+  let batches=batchesByGroup.get(group);
+  if(!batches){batches=new Map();batchesByGroup.set(group,batches);}
+  const casts=h>.29&&Math.min(w,d)>.19&&Math.max(Math.abs(x),Math.abs(z))<55;
+  const batchKey=material.uuid+'|'+Number(casts);
+  let batch=batches.get(batchKey);
+  if(!batch){batch={geometry:cityCube,material,casts,matrices:[]};batches.set(batchKey,batch);}
+  batch.matrices.push(new THREE.Matrix4().makeScale(w,h,d).setPosition(x,y,z));
 }
 
 function makeUnevenRoadSurface(width, depth, segmentsX, segmentsZ, material, seed=1, strength=1) {
@@ -265,11 +314,11 @@ function makeUnevenRoadSurface(width, depth, segmentsX, segmentsZ, material, see
 function flushBoxBatches(group) {
   const batches = batchesByGroup.get(group);
   if (!batches) return;
-  for (const { geometry, material, matrices } of batches.values()) {
+  for (const { geometry, material, casts, matrices } of batches.values()) {
     const mesh = new THREE.InstancedMesh(geometry, material, matrices.length);
     for (let i = 0; i < matrices.length; i++) mesh.setMatrixAt(i, matrices[i]);
     mesh.instanceMatrix.needsUpdate = true;
-    mesh.castShadow = true;
+    mesh.castShadow=casts;mesh.matrixAutoUpdate=false;
     mesh.receiveShadow = true;
     group.add(mesh);
   }
@@ -358,7 +407,7 @@ function tiledClone(material, repeatX, repeatY) {
     const copy = texture.clone();
     copy.wrapS = copy.wrapT = THREE.RepeatWrapping;
     copy.repeat.set(repeatX, repeatY);
-    copy.needsUpdate = true;
+    // Repeat only changes UV transforms and does not require resending shared pixels.
     cloned[slot] = copy;
   }
   return cloned;
@@ -904,7 +953,7 @@ function addTrafficSignal(group,x,z,rotY=0){
 }
 
 export async function createWorld(onProgress = () => {}) {
-  await loadPbrTextureSets(onProgress);
+  const started=performance.now();
   const scene = new THREE.Scene();
   scene.background = new THREE.Color('#07111f');
   scene.fog = new THREE.FogExp2('#101d31', .009);
@@ -916,6 +965,9 @@ export async function createWorld(onProgress = () => {}) {
   const gpuName = debugInfo ? String(glContext.getParameter(debugInfo.UNMASKED_RENDERER_WEBGL)) : '';
   const softwareRenderer = /swiftshader|llvmpipe|software/i.test(gpuName);
   renderer.softwareRenderer = softwareRenderer;
+  renderer.info.autoReset=false;
+  await loadPbrTextureSets(renderer,onProgress);
+  const textureMs=Math.round(performance.now()-started);
   // Render into a fixed pixel budget instead of blindly multiplying by the
   // display pixel ratio. A 1440p/4K laptop panel with DPR 1.5 used to ask a
   // mid-range GPU for a 4K+ HDR frame plus bloom and shadows, which is the main
@@ -981,12 +1033,9 @@ export async function createWorld(onProgress = () => {}) {
   // 2048 over an 84 m play volume keeps crisp contact shadows for the fighter
   // while halving the shadow fill cost compared with the old 3072² map.
   sun.shadow.mapSize.set(2048,2048);
-  sun.shadow.camera.near=1;sun.shadow.camera.far=120;
-  sun.shadow.radius=2.2;
-  sun.shadow.normalBias=.028;
-  sun.shadow.camera.left = -42; sun.shadow.camera.right = 42;
-  sun.shadow.camera.top = 42; sun.shadow.camera.bottom = -42;
-  sun.shadow.bias = -.00018; scene.add(sun);
+  const sc=sun.shadow.camera;
+  Object.assign(sc,{near:.5,far:88,left:-32,right:32,top:32,bottom:-32});sc.updateProjectionMatrix();
+  sun.shadow.normalBias=.021;sun.shadow.bias=-.00014;scene.add(sun,sun.target);
   const city = new THREE.Group(); scene.add(city);
   const cyanLight=new THREE.PointLight('#12cfff',38,42,2);cyanLight.position.set(-7,5,-9);city.add(cyanLight);
   const pinkLight=new THREE.PointLight('#ff319c',34,38,2);pinkLight.position.set(8,5,8);city.add(pinkLight);
@@ -998,7 +1047,8 @@ export async function createWorld(onProgress = () => {}) {
   asphalt.envMapIntensity = 1.7;
   const sidewalk = detailedSurface('#6e716d','concrete',12,.7,.06);const lane = detailedSurface('#c2bda8','concrete',13,.82,.02);
   box(120, .35, 120, asphalt, 0, -.2, 0, city);
-  box(18, .16, 110, asphalt, 0, -.015, 0, city); box(110, .16, 18, asphalt, 0, -.01, 0, city);
+  // Keep road underlay below the displaced surface so pits remain visible.
+  box(18,.16,110,asphalt,0,-.089,0,city);box(110,.16,18,asphalt,0,-.089,0,city);
   // The asphalt top is a real, gently displaced mesh: shallow irregular bowls,
   // worn crowns and soft edges break the perfectly planar road without affecting
   // the collision plane or creating noticeable bumps underfoot.
@@ -1006,8 +1056,8 @@ export async function createWorld(onProgress = () => {}) {
     makeUnevenRoadSurface(18, 110, 56, 320, asphalt, 37),
     makeUnevenRoadSurface(110, 18, 320, 56, asphalt, 83)
   );
-  box(4, .17, 110, sidewalk, -11, -.005, 0, city); box(4, .17, 110, sidewalk, 11, -.005, 0, city);
-  box(110, .17, 4, sidewalk, 0, -.005, -11, city); box(110, .17, 4, sidewalk, 0, -.005, 11, city);
+  box(4, .17, 110, sidewalk, -11, -.026, 0, city); box(4, .17, 110, sidewalk, 11, -.026, 0, city);
+  box(110, .17, 4, sidewalk, 0, -.026, -11, city); box(110, .17, 4, sidewalk, 0, -.026, 11, city);
   // Sidewalks receive a much softer displacement than the road: barely visible
   // slab settlement and worn patches, with no sharp lips that could catch feet.
   const sidewalkSurface = (width, depth, sx, sz, seed, x, z) => {
@@ -1034,8 +1084,8 @@ export async function createWorld(onProgress = () => {}) {
   // Puddles are simple meshes with clear-coat reflections: cheap, but they
   // read as genuine wet asphalt under the neon instead of a flat dark plane.
   const puddleMaterial = new THREE.MeshPhysicalMaterial({
-    color: '#071018', roughness: .075, metalness: .58, clearcoat: .92,
-    clearcoatRoughness: .075, envMapIntensity: 1.8,
+    color:'#0a1b27',roughness:.055,metalness:.24,clearcoat:1,
+    clearcoatRoughness:.048,envMapIntensity:2.05,
     transparent: true, opacity: .78, depthWrite: false
   });
   const puddles = [[-3.4,-6.2,1.7,1.05,.4],[4.2,-3.1,1.25,.8,-.7],[-5.6,2.8,2.1,1.2,.2],[2.9,5.4,1.45,.9,1.1],[-1.8,8.2,1.8,.7,-.3],[7.9,-7.4,1.5,1.1,.9],[-8,7,1.3,.85,-.9],[.8,1.6,1.1,.6,.3]];
@@ -1043,14 +1093,13 @@ export async function createWorld(onProgress = () => {}) {
   let mirrorWaterMesh = null;
   for (const [px, pz, sx, sz, rot] of puddles) {
     if (px === -3.4 && pz === -6.2) {
-      // One hero puddle uses a true planar reflection. A single 512px target
-      // keeps the mirror effect affordable while the smaller puddles stay on
-      // the lightweight PBR path.
-      const mirrorWater = new Reflector(new THREE.PlaneGeometry(2, 2), {
+      // The primary puddle is the only live reflector, even across cloned blocks.
+      const mirrorWater = new Reflector(new THREE.CircleGeometry(1,48), {
+        multisample:0,
         clipBias: .003,
         textureWidth: 768,
         textureHeight: 768,
-        color: new THREE.Color('#a8bbc8')
+        color:new THREE.Color('#9bc9ed')
       });
       mirrorWater.rotation.x = -Math.PI / 2;
       mirrorWater.rotation.z = rot;
@@ -1058,7 +1107,19 @@ export async function createWorld(onProgress = () => {}) {
       mirrorWater.scale.set(sx, sz, 1);
       mirrorWater.renderOrder = 1;
       mirrorWater.userData.mirrorWater = true;
-      city.add(mirrorWater);
+      const original=mirrorWater.onBeforeRender;
+      let last=-Infinity;
+      mirrorWater.onBeforeRender=function(r,s,c,...rest){
+        if(s.overrideMaterial||c!==camera)return;
+        const now=performance.now();
+        if(now-last<(qualityName==='high'?32:65))return;
+        last=now;original.call(this,r,s,c,...rest);
+      };
+      scene.add(mirrorWater);
+      // The original district and its clones also have a lightweight fallback.
+      const base=new THREE.Mesh(new THREE.CircleGeometry(1,48),puddleMaterial);
+      base.rotation.copy(mirrorWater.rotation);base.scale.copy(mirrorWater.scale);base.position.set(px,.082,pz);
+      city.add(base);puddleMeshes.push(base);
       mirrorWaterMesh = mirrorWater;
       continue;
     }
@@ -1071,7 +1132,7 @@ export async function createWorld(onProgress = () => {}) {
     city.add(puddle);
     puddleMeshes.push(puddle);
   }
-  if (mirrorWaterMesh) puddleMeshes.push(mirrorWaterMesh);
+  // The mirror lives outside the cloned city, tracking the nearest district.
   const crosswalk = detailedSurface('#c9c7bc','concrete',14,.78,.02);
   for (let i = -4; i <= 4; i++) {
     box(1.05, .035, 5, crosswalk, i * 1.55, .1, -8, city);
@@ -1081,6 +1142,7 @@ export async function createWorld(onProgress = () => {}) {
   let seed = 1;
   const totalBuildings = 36;
   let builtBuildings = 0;
+  let sliceStart=performance.now();
   const buildingColliders = [];
   const buildings = [];
   // A few parked cars break up the empty wet road, give the street a believable
@@ -1110,7 +1172,7 @@ export async function createWorld(onProgress = () => {}) {
       buildingColliders.push({ type: 'box', minX: x - w / 2, maxX: x + w / 2, minZ: z - d / 2, maxZ: z + d / 2 });
       builtBuildings++;
       onProgress(12 + builtBuildings / totalBuildings * 62, `正在构建建筑模型 ${builtBuildings}/${totalBuildings}…`);
-      await yieldToUI();
+      if(performance.now()-sliceStart>=6){await yieldToUI();sliceStart=performance.now();}
     }
   }
   // Street-facing vertical signage gives the city a readable night silhouette
@@ -1274,12 +1336,19 @@ export async function createWorld(onProgress = () => {}) {
   composer.addPass(new RenderPass(scene,camera));
   // Screen-space AO grounds feet, curb edges, props and facade recesses with
   // contact shading. It is reserved for the high preset to protect frame time.
-  const ssaoPass=new SSAOPass(scene,camera,innerWidth,innerHeight);
-  ssaoPass.kernelSize=16;
-  ssaoPass.kernelRadius=9;
-  ssaoPass.minDistance=.0015;
-  ssaoPass.maxDistance=.12;
-  ssaoPass.enabled=!softwareRenderer;
+  class StreetAO extends SSAOPass{
+    setSize(w,h){const scale=Math.min(.6,Math.sqrt(1100000/Math.max(1,w*h)));super.setSize(Math.max(1,Math.round(w*scale)),Math.max(1,Math.round(h*scale)));}
+    render(r,...args){
+      const u=this.ssaoMaterial.uniforms;
+      u.cameraProjectionMatrix.value.copy(camera.projectionMatrix);u.cameraInverseProjectionMatrix.value.copy(camera.projectionMatrixInverse);
+      const visible=mirrorWaterMesh.visible,auto=r.shadowMap.autoUpdate;
+      mirrorWaterMesh.visible=false;r.shadowMap.autoUpdate=false;
+      try{super.render(r,...args);}finally{mirrorWaterMesh.visible=visible;r.shadowMap.autoUpdate=auto;}
+    }
+  }
+  const ssaoPass=new StreetAO(scene,camera,1,1,16);
+  ssaoPass.kernelRadius=5.5;ssaoPass.minDistance=.002;ssaoPass.maxDistance=.075;
+  ssaoPass.enabled=false;
   composer.addPass(ssaoPass);
   const bloomPass=new UnrealBloomPass(new THREE.Vector2(innerWidth,innerHeight),.46,.6,.86);
   bloomPass.enabled=!softwareRenderer;
@@ -1318,6 +1387,7 @@ export async function createWorld(onProgress = () => {}) {
     environment.sun.shadow.needsUpdate = true;
     bloomPass.enabled = !softwareRenderer && qualityName !== 'performance';
     ssaoPass.enabled = !softwareRenderer && qualityName === 'high';
+    mirrorWaterMesh.visible=!softwareRenderer&&qualityName!=='performance'&&environment.wetness>.09;
     renderer.shadowMap.needsUpdate = true;
     return { quality: qualityName, resolution: resolutionMode, pixelRatio: ratio, shadows, bloom: bloomPass.enabled, ambientOcclusion: ssaoPass.enabled };
   };
@@ -1362,6 +1432,7 @@ export async function createWorld(onProgress = () => {}) {
       programs: renderer.info.programs?.length ?? 0,
       bloom: bloomPass.enabled,
       ambientOcclusion: ssaoPass.enabled,
+      textureMs,mirror:mirrorWaterMesh.visible,aoSize:[ssaoPass.width,ssaoPass.height],
       shadows: renderer.shadowMap.enabled,
       shadowAutoUpdate: environment.sun.shadow.autoUpdate,
       daylight: environment.daylight,
@@ -1374,6 +1445,8 @@ export async function createWorld(onProgress = () => {}) {
     scene, camera, renderer, composer, city, buildingColliders, environment, pbrTextureKinds:Object.keys(pbrTextureSets),
     applyQuality, setResolution, setPerformanceScale, getRenderStats,
     update(dt) {
+      mirrorWaterMesh.position.z=-6.2+Math.min(0,Math.round(camera.position.z/120))*120;
+      mirrorWaterMesh.visible=!softwareRenderer&&qualityName!=='performance'&&environment.wetness>.09&&camera.position.distanceToSquared(mirrorWaterMesh.position)<900;
       const t=performance.now()*.001,span=150;
       for(const item of traffic){
         const p=((item.offset+t*item.speed)%span+span)%span;
@@ -1388,6 +1461,6 @@ export async function createWorld(onProgress = () => {}) {
       camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
       applyQuality(qualityName);
     },
-    applyQuality, setResolution, setPerformanceScale, getRenderStats
+
   };
 }

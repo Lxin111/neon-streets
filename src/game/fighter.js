@@ -22,16 +22,19 @@ function collectEmissiveMaterials(root){
 }
 function mesh(g,geo,material,pos,rot){const m=new THREE.Mesh(geo,material);m.position.set(...pos);if(rot)m.rotation.set(...rot);m.castShadow=true;m.receiveShadow=true;g.add(m);return m;}
 function capsule(g,r,len,material,pos){return mesh(g,new THREE.CapsuleGeometry(r,len,5,10),material,pos);}
+const loftCache=new Map(), surfaceCache=new Map();
 function organicGeometry(profile,segments=32){
+ const key=segments+':'+JSON.stringify(profile);
+ if(loftCache.has(key))return loftCache.get(key);
  const rows=[];
  for(let k=0;k<profile.length-1;k++){
   const p0=profile[Math.max(0,k-1)],p1=profile[k],p2=profile[k+1],p3=profile[Math.min(profile.length-1,k+2)];
   for(let step=0;step<4;step++){const t=step/4,t2=t*t,t3=t2*t;rows.push(p1.map((v,i)=>.5*((2*v)+(-p0[i]+p2[i])*t+(2*p0[i]-5*v+4*p2[i]-p3[i])*t2+(-p0[i]+3*v-3*p2[i]+p3[i])*t3)));}
  }
  rows.push(profile[profile.length-1]);const vertices=[],indices=[];
- for(const [y,rx,rz,cx=0,cz=0] of rows)for(let i=0;i<=segments;i++){const a=i/segments*Math.PI*2;vertices.push(cx+Math.cos(a)*Math.max(.001,rx),y,cz+Math.sin(a)*Math.max(.001,rz));}
+ const uv=[];for(const [row,[y,rx,rz,cx=0,cz=0]] of rows.entries())for(let i=0;i<=segments;i++){const a=i/segments*Math.PI*2;uv.push(i/segments,row/(rows.length-1));vertices.push(cx+Math.cos(a)*Math.max(.001,rx),y,cz+Math.sin(a)*Math.max(.001,rz));}
  const descending=rows[rows.length-1][0]<rows[0][0];for(let j=0;j<rows.length-1;j++)for(let i=0;i<segments;i++){const a=j*(segments+1)+i,b=a+segments+1;if(descending)indices.push(a,a+1,b,b,a+1,b+1);else indices.push(a,b,a+1,b,b+1,a+1);}
- const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(vertices,3));g.setIndex(indices);g.computeVertexNormals();return g;
+ const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(vertices,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.setIndex(indices);g.computeVertexNormals();if(loftCache.size<320)loftCache.set(key,g);return g;
 }
 function organicMesh(parent,profile,material,pos=[0,0,0],segments=32){const m=new THREE.Mesh(organicGeometry(profile,segments),material);m.position.set(...pos);m.castShadow=true;m.receiveShadow=true;parent.add(m);return m;}
 const slashTextureCache=new Map();
@@ -154,7 +157,13 @@ function applyGangWardrobe(visual,look){
     float nsSat=nsMax-nsMin;
     float nsWarm=diffuseColor.r-max(diffuseColor.g,diffuseColor.b);
     float nsShirt=smoothstep(.24,.36,nsLum)*(1.-smoothstep(.14,.22,nsSat))*(1.-smoothstep(.025,.07,nsWarm));
-    vec3 nsFabric=uJacketColor*(.78+nsLum*.95);
+    vec2 stitch=vec2(0.);
+    #ifdef USE_MAP
+    stitch=vMapUv*vec2(530.,380.);
+    #endif
+    float weave=sin(stitch.x+stitch.y)*cos(stitch.x-stitch.y);
+    float detail=1.-smoothstep(.35,1.8,length(fwidth(stitch)));
+    vec3 nsFabric=uJacketColor*(.78+nsLum*.95)*(1.+.085*detail*weave);
     diffuseColor.rgb=mix(diffuseColor.rgb,nsFabric,nsShirt*.96);
    `)
     .replace('#include <emissivemap_fragment>',`#include <emissivemap_fragment>
@@ -167,7 +176,7 @@ function applyGangWardrobe(visual,look){
     totalEmissiveRadiance+=uRimColor*(nsRim*.34+.01)*(.4+nsShirt*.6);
    `);
   };
-  material.customProgramCacheKey=()=> 'ns-gang-'+look.id;
+  material.customProgramCacheKey=()=> 'ns-gang-woven-v2';
   material.needsUpdate=true;
   o.material=material;
   o.castShadow=true;o.receiveShadow=true;
@@ -232,6 +241,7 @@ function makeFighter(scene,isEnemy=false,index=0){
 }
 
 function proceduralTexture(base,kind='fabric',seed=1){
+ const key=[base,kind,seed].join(':');if(surfaceCache.has(key))return surfaceCache.get(key);
  const size=kind==='skin'?1024:512,canvas=document.createElement('canvas');canvas.width=canvas.height=size;const ctx=canvas.getContext('2d');ctx.fillStyle=base;ctx.fillRect(0,0,size,size);
  let n=(seed>>>0)||1;const rand=()=>{n=(n*1664525+1013904223)>>>0;return n/4294967296;};
  const image=ctx.getImageData(0,0,size,size),d=image.data;for(let i=0;i<d.length;i+=4){const v=(rand()-.5)*(kind==='skin'?22:kind==='stone'?38:18);d[i]=THREE.MathUtils.clamp(d[i]+v,0,255);d[i+1]=THREE.MathUtils.clamp(d[i+1]+v,0,255);d[i+2]=THREE.MathUtils.clamp(d[i+2]+v,0,255);}ctx.putImageData(image,0,0);
@@ -253,7 +263,7 @@ function proceduralTexture(base,kind='fabric',seed=1){
   ctx.globalAlpha=1;
  }
  if(kind==='stone'){ctx.globalAlpha=.35;ctx.strokeStyle='#15191c';for(let i=0;i<48;i++){const x=rand()*256,y=rand()*256;ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x+(rand()-.5)*38,y+(rand()-.5)*48);ctx.stroke();}ctx.globalAlpha=1;}
- const tex=new THREE.CanvasTexture(canvas);tex.colorSpace=THREE.SRGBColorSpace;tex.wrapS=tex.wrapT=THREE.RepeatWrapping;tex.anisotropy=8;return tex;
+ const tex=new THREE.CanvasTexture(canvas);tex.colorSpace=THREE.SRGBColorSpace;tex.wrapS=tex.wrapT=THREE.RepeatWrapping;tex.anisotropy=8;if(surfaceCache.size<48)surfaceCache.set(key,tex);return tex;
 }
 const skinBumpCache=new Map();
 function proceduralSkinBump(seed=1){
@@ -277,12 +287,22 @@ function makeEliteSuit(scene,seed=0){
  for(const [g,side] of [[armL,-1],[armR,1]]){const upper=new THREE.Mesh(organicGeometry([[-.48,.07,.075],[-.36,.12,.11],[-.18,.14,.12],[0,.12,.1],[.12,.08,.075]],24),suit);upper.position.y=-.23;g.add(upper);const cuff=new THREE.Mesh(new THREE.CylinderGeometry(.12,.12,.09,12),shirt);cuff.position.y=-.46;g.add(cuff);const hand=new THREE.Mesh(new THREE.SphereGeometry(.105,16,12),skin);hand.position.y=-.57;g.add(hand);part(new THREE.SphereGeometry(.035,12,10),mat('#1c1715'),[side*.09,2.08,-.225]);}
  const legL=new THREE.Group(),legR=new THREE.Group();legL.position.set(-.2,.58,0);legR.position.set(.2,.58,0);root.add(legL,legR);
  for(const g of [legL,legR]){const thigh=new THREE.Mesh(organicGeometry([[-.58,.09,.1],[-.44,.14,.14],[-.22,.17,.16],[0,.15,.14],[.12,.1,.1]],24),pants);thigh.position.y=-.25;g.add(thigh);const boot=new THREE.Mesh(new THREE.BoxGeometry(.3,.16,.48),shoe);boot.position.set(0,-.55,-.08);g.add(boot);}
+ const lens=new THREE.MeshStandardMaterial({color:'#101e29',metalness:.72,roughness:.19});
+ const stripe=new THREE.MeshStandardMaterial({emissive:seed%2?'#69dfff':'#ff9955',emissiveIntensity:1.45,color:'#303740'});
+ part(new THREE.CylinderGeometry(.258,.235,.115,36,1,true,Math.PI-1.35,2.7),lens,[0,2.11,-.04]);
+ part(new THREE.CylinderGeometry(.26,.26,.012,36,1,true,Math.PI-1.15,2.3),stripe,[0,2.118,-.045]);
+ for(const side of [-1,1])part(new THREE.SphereGeometry(.16,20,12),lens,[side*.425,1.71,0],[1.14,.7,1.35]);
+ addFootShade(root,1.38);
  const hpBack=new THREE.Sprite(new THREE.SpriteMaterial({color:'#101820',depthTest:false}));hpBack.position.set(0,3.05,0);hpBack.scale.set(1.35,.15,1);hpBack.renderOrder=18;root.add(hpBack);const hpFill=new THREE.Sprite(new THREE.SpriteMaterial({color:'#39e66b',depthTest:false}));hpFill.position.set(0,3.05,.012);hpFill.scale.set(1.28,.09,1);hpFill.renderOrder=19;root.add(hpFill);const hpText=makeHealthText(root,1.28,3.05);
  return {root,armL,armR,legL,legR,hpFill,hpText,anim:0,isEnemy:true,eliteVisual:true};
 }
 // Hulk diagnostic collection and copy UI have been removed.
 function hulkDiagnosticCode(){}
 function hulkSnapshot(){return null;}
+function addFootShade(root,size){
+ const shade=new THREE.Mesh(new THREE.PlaneGeometry(size,size*.83),new THREE.MeshBasicMaterial({map:contactShadowTexture(),depthWrite:false,transparent:true,opacity:.64,toneMapped:false}));
+ shade.rotation.x=-Math.PI/2;shade.position.y=.117;shade.userData.contactShadow=true;shade.renderOrder=2;root.add(shade);
+}
 function makeHulkBoss(scene){
  let root;
  try{root=new THREE.Group();scene.add(root);
@@ -439,7 +459,7 @@ function makeHulkBoss(scene){
   const knee=new THREE.Mesh(new THREE.SphereGeometry(.2,16,12),armor);knee.scale.set(1,.8,.9);add(knee,g,[0,-.56,-.06]);
   add(new THREE.Mesh(new THREE.BoxGeometry(.045,.26,.02),eye),g,[0,-.8,-.2]);
  }
- root.traverse(o=>{if(o.isMesh){o.visible=true;o.frustumCulled=false;o.material.side=THREE.DoubleSide;o.material.needsUpdate=true;o.geometry.computeBoundingBox();o.geometry.computeBoundingSphere();}});root.visible=true;const result={root,armL,armR,legL,legR,anim:0,isEnemy:true,bossVisual:'hulk'};hulkSnapshot(result,'model-created');return result;
+ root.traverse(o=>{if(o.isMesh){o.visible=true;o.frustumCulled=false;o.material.side=THREE.DoubleSide;o.material.needsUpdate=true;if(!o.geometry.boundingSphere)o.geometry.computeBoundingSphere();}});root.visible=true;const result={root,armL,armR,legL,legR,anim:0,isEnemy:true,bossVisual:'hulk'};hulkSnapshot(result,'model-created');return result;
  }catch(error){hulkDiagnosticCode('HULK_MODEL_CREATION_FAILED',{message:error?.message||String(error),stack:error?.stack||''});throw error;}
 }
 function makeOtherBoss(scene,type){
@@ -1351,13 +1371,14 @@ export class FighterGame{
       // Pick the calmest moment in the captured walk cycle for a natural
       // frozen idle pose. Sampling every track avoids freezing mid-stride.
       const duration=walkClip.duration,step=Math.min(.035,duration/48);
-      const sampled=walkClip.tracks.map(track=>({track,interpolant:track.createInterpolant()}));
+      const sampled=walkClip.tracks.map(track=>({track,interpolant:track.createInterpolant(),scratch:new Float32Array(track.getValueSize())}));
       let idleTime=Math.min(.08,duration*.12),lowestMotion=Infinity;
       for(let frame=2;frame<46;frame++){
        const t=duration*frame/48,after=Math.min(duration,t+step);
        let motion=0;
        for(const item of sampled){
-        const a=item.interpolant.evaluate(t),b=item.interpolant.evaluate(after);
+        const a=item.scratch;a.set(item.interpolant.evaluate(t));
+        const b=item.interpolant.evaluate(after);
         for(let k=0;k<a.length;k++){const delta=b[k]-a[k];motion+=delta*delta;}
        }
        if(motion<lowestMotion){lowestMotion=motion;idleTime=t;}
@@ -1375,15 +1396,11 @@ export class FighterGame{
      }
      const enemies=this.enemies.filter(enemy=>!enemy.dead&&!enemy.elite&&!enemy.boss);
      for(let i=0;i<enemies.length;i++){
+      if(enemies[i].dead||!this.enemies.includes(enemies[i]))continue;
       try{this.attachRealisticModel(enemies[i]);}
       catch(error){console.warn('真人扫描角色应用失败，保留基础模型。',error);this.realisticAssetError=error;}
-      onProgress((i+1)/Math.max(1,enemies.length));
-      // Clone/skin setup is CPU work; yield every two enemies so the first
-      // playable frames and input remain responsive during scan attachment.
-      if(i%2===1)await new Promise(resolve=>{
-       if(typeof requestAnimationFrame==='function')requestAnimationFrame(()=>resolve());
-       else setTimeout(resolve,16);
-      });
+      onProgress(.75+.25*(i+1)/Math.max(1,enemies.length));
+      if(i+1<enemies.length)await new Promise(resolve=>{requestAnimationFrame(resolve);setTimeout(resolve,60);});
      }
      finish(true);
     }catch(error){this.realisticAssetError=error;console.warn('真人扫描模型处理失败，使用基础角色。',error);finish(false);}
@@ -1394,7 +1411,7 @@ export class FighterGame{
      new GLTFLoader().load(url,apply,event=>{
       if(!event?.lengthComputable)return;
       const ratio=Math.max(lastProgress,event.loaded/event.total);
-      lastProgress=ratio;onProgress(ratio);
+      lastProgress=ratio;onProgress(.75*ratio);
      },error=>{
       this.realisticAssetError=error;
       if(attempt>0&&!settled){
@@ -1413,7 +1430,7 @@ export class FighterGame{
  attachRealisticModel(enemy){
   if(!enemy||enemy.elite||enemy.boss||!this.realisticAsset||enemy.model.visualRoot)return;
   const rig=enemy.model,visual=cloneSkeleton(this.realisticAsset.scene);
-  visual.scale.set(1,1,1);visual.updateMatrixWorld(true);
+  visual.scale.set(1,1,1);
   const bounds=this.realisticAssetBounds;
   const height=bounds?.height;
   if(!Number.isFinite(height)||height<.25||height>20)throw new Error('真人扫描模型尺寸异常：'+height);
@@ -1428,9 +1445,7 @@ export class FighterGame{
   const seed=Number(enemy.seed)||0;
   const bodyHeight=1.93+((seed*17)%5)*.028;
   group.scale.set((bodyHeight/height)*(.96+((seed*7)%5)*.02),bodyHeight/height,(bodyHeight/height)*(.97+((seed*13)%5)*.015));
-  rig.root.traverse(o=>{if(o.isMesh&&!o.userData.contactShadow)o.visible=false;});
-  rig.root.add(group);rig.visualRoot=group;rig.look=look;
-  group.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;}});
+  rig.look=look;
   // Resolve the scan's skeleton once per clone. Exact FBX names are preferred;
   // suffix matching keeps the rig resilient to Blender armature prefixes.
   const bonePrefix='rp_nathan_animated_003_walking_';
@@ -1453,7 +1468,7 @@ export class FighterGame{
   // rotation drift (the previous += offsets accumulated indefinitely).
   rig.boneRestPose={};
   for(const [key,bone] of Object.entries(rig.bones)){
-   if(bone)rig.boneRestPose[key]={position:bone.position.clone(),quaternion:bone.quaternion.clone(),scale:bone.scale.clone()};
+   if(bone)rig.boneRestPose[key]={rotation:bone.rotation.clone(),position:bone.position.clone(),quaternion:bone.quaternion.clone(),scale:bone.scale.clone()};
   }
   const requiredBones=['upperarmR','upperarmL','lowerarmR','spine','head'];
   const missingBones=requiredBones.filter(key=>!rig.bones[key]);
@@ -1464,7 +1479,7 @@ export class FighterGame{
    mappedBones:Object.keys(rig.bones).filter(key=>!!rig.bones[key]),
    missingBones
   };
-  this.buildScannedGear(enemy,rig,group);
+  rig.poseEntries=Object.entries(rig.boneRestPose).map(([key,pose])=>({bone:rig.bones[key],pose}));
   rig.mixer=null;rig.actions={};rig.activeAction=null;
   if(this.realisticWalkClip&&this.realisticIdleClip){
    rig.mixer=new THREE.AnimationMixer(group);
@@ -1478,6 +1493,12 @@ export class FighterGame{
   }
   if(missingBones.length)console.warn('真人扫描骨骼映射不完整：',missingBones,rig.animationDiagnostics);
   rig.animationReady=!!rig.mixer&&missingBones.length===0;
+  if(!rig.animationReady){rig.mixer=null;rig.bones=null;return;}
+  const original=rig.root.children.slice();
+  try{this.buildScannedGear(enemy,rig,group);}
+  catch(error){for(const obj of [...rig.root.children])if(!original.includes(obj))rig.root.remove(obj);rig.mixer=null;rig.bones=null;rig.gear=null;rig.animationReady=false;throw error;}
+  for(const obj of original)obj.traverse(o=>{if(o.isMesh&&!o.userData.contactShadow)o.visible=false;});
+  rig.root.add(group);rig.visualRoot=group;this.updateScannedGear(enemy);
  }
  buildScannedGear(enemy,rig,group){
   const look=rig.look,root=rig.root,fabricBump=gearFabricBump();
@@ -1507,12 +1528,12 @@ export class FighterGame{
   const metal=new THREE.MeshStandardMaterial({color:'#78848b',roughness:.34,metalness:.88,bumpMap:metalGrain,bumpScale:.008,roughnessMap:metalGrain});
   const darkMetal=new THREE.MeshStandardMaterial({color:'#202830',roughness:.4,metalness:.78,bumpMap:metalGrain,bumpScale:.011,roughnessMap:metalGrain});
   const accent=new THREE.MeshStandardMaterial({color:look.accent,emissive:look.accent,emissiveIntensity:.9,metalness:.45,roughness:.24});
-  const add=(parent,geometry,material)=>{geometry.morphAttributes??={};const m=new THREE.Mesh(geometry,material);m.castShadow=true;m.receiveShadow=true;m.userData.scannedGear=true;parent.add(m);return m;};
+  const add=(parent,geometry,material)=>{geometry.morphAttributes??={};const m=new THREE.Mesh(geometry,material);m.castShadow=false;m.receiveShadow=true;m.userData.scannedGear=true;parent.add(m);return m;};
   const gear={};
   const face=new THREE.Group();root.add(face);gear.face=face;
   // Tailored lower-face respirator: a curved, jaw-following cloth panel with
   // shaped cheek wings, a raised nose bridge, stitched perimeter and fabric folds.
-  const maskGeo=new THREE.BufferGeometry(),maskVerts=[],maskIndices=[];
+  const maskGeo=new THREE.BufferGeometry(),maskUV=[],maskVerts=[],maskIndices=[];
   const maskCols=28,maskRows=14;
   for(let iy=0;iy<=maskRows;iy++){
    const v=iy/maskRows,y=-.145+v*.178;
@@ -1521,7 +1542,7 @@ export class FighterGame{
     const u=ix/maskCols*2-1,x=u*width;
     const cheek=Math.max(0,1-u*u);
     const z=-.105-.062*cheek+.012*Math.sin(v*Math.PI);
-    maskVerts.push(x,y,z);
+    maskVerts.push(x,y,z);maskUV.push((u+1)*.5,v);
    }
   }
   for(let iy=0;iy<maskRows;iy++)for(let ix=0;ix<maskCols;ix++){
@@ -1529,6 +1550,7 @@ export class FighterGame{
    maskIndices.push(a,b,a+1,b,b+1,a+1);
   }
   maskGeo.setAttribute('position',new THREE.Float32BufferAttribute(maskVerts,3));
+  maskGeo.setAttribute('uv',new THREE.Float32BufferAttribute(maskUV,2));
   maskGeo.setIndex(maskIndices);maskGeo.computeVertexNormals();
   const maskCloth=new THREE.MeshStandardMaterial({color:look.cloth,roughness:.98,metalness:0,bumpMap:fabricBump,bumpScale:.018,side:THREE.DoubleSide});
   const gaiter=add(face,maskGeo,maskCloth);gaiter.name='tailored-cloth-face-mask';
@@ -1574,6 +1596,13 @@ export class FighterGame{
   if(look.beanie){
    const cap=add(face,new THREE.SphereGeometry(.118,20,12,0,Math.PI*2,0,Math.PI*.38),cloth);cap.position.y=.052;cap.scale.set(1.06,.92,1.05);
    const brim=add(face,new THREE.TorusGeometry(.112,.018,8,22),leather);brim.rotation.x=Math.PI/2;brim.position.y=.082;brim.scale.set(1.04,1,1.04);
+  }
+  // Inlaid ceramic cheek plates with asymmetrical crew markings.
+  for(const side of [-1,1]){
+   const cheek=add(face,new THREE.SphereGeometry(1,16,10),darkMetal);
+   cheek.scale.set(.034,.049,.012);cheek.position.set(side*.073,-.055,-.145);cheek.rotation.y=-side*.52;
+   const line=add(face,new THREE.BoxGeometry(.041,.005,.005),accent);
+   line.position.set(side*.072,-.053,-.158);line.rotation.set(0,-side*.5,side*.42);
   }
   const chest=new THREE.Group();root.add(chest);gear.chest=chest;
   // One broad waist belt; the old pair of thin torus rings read as floating
@@ -1657,9 +1686,10 @@ export class FighterGame{
  updateScannedGear(e){
   const rig=e.model,g=rig.gear;if(!g)return;
   const root=rig.root,bones=rig.bones;if(!root||!bones)return;
-  root.updateMatrixWorld(true);
-  const v=new THREE.Vector3(),hq=new THREE.Quaternion(),rq=new THREE.Quaternion();
-  const local=bone=>{bone.getWorldPosition(v);root.worldToLocal(v);return v;};
+  root.updateMatrix();rig.visualRoot.updateWorldMatrix(true,true);
+  const tmp=rig.gearScratch??={v:new THREE.Vector3(),hq:new THREE.Quaternion(),rq:new THREE.Quaternion(),inv:new THREE.Matrix4()};
+  const {v,hq,rq,inv}=tmp;inv.copy(root.matrixWorld).invert();
+  const local=bone=>v.setFromMatrixPosition(bone.matrixWorld).applyMatrix4(inv);
   if(g.face&&bones.head){g.face.position.copy(local(bones.head));g.face.quaternion.identity();}
   if(g.chest&&bones.chest){g.chest.position.copy(local(bones.chest));g.chest.quaternion.identity();}
   if(g.pad&&bones[g.padBone]){local(bones[g.padBone]);v.y+=.07;g.pad.position.copy(v);g.pad.quaternion.identity();}
@@ -2210,8 +2240,42 @@ makeWeaponVisual(id){if(this.weaponVisual){this.player.root.remove(this.weaponVi
 switchWeapon(id){if(id==='katana'){this.activeWeapon=id;this.makeWeaponVisual(id);this.refreshFirstPersonWeapon();this.onWeaponChange?.(id);this.updateUI();this.onToast?.('切换：太刀');return;}if(!this.weaponOwned[id]){this.onToast?.('尚未解锁该武器');return;}this.activeWeapon=id;this.makeWeaponVisual(id);this.refreshFirstPersonWeapon();this.onWeaponChange?.(id);this.updateUI();this.onToast?.('已切换：'+({solar:'太阳神剑',demon:'魔刀千刃',ak:'AK47'}[id]));}
 chooseWeapon(id){if(!['solar','demon','ak'].includes(id))return;this.weaponOwned[id]=true;localStorage.setItem('ns_weapon_owned',JSON.stringify(this.weaponOwned));this.switchWeapon(id);this.onToast?.('解锁武器：'+({solar:'太阳神剑',demon:'魔刀千刃',ak:'AK47'}[id]));this.saveCampaign();this.updateUI();}
 ultimate(){if(this.paused||this.hp<=0)return;if(this.activeWeapon==='solar'){this.timeStop=1.15;this.spawnBladeWave(120,'#ffe47a',null,2.2);const p=this.player.root.position.clone(),target=this.enemies.filter(e=>!e.dead).sort((a,b)=>a.model.root.position.distanceTo(p)-b.model.root.position.distanceTo(p))[0]?.model.root.position||p.clone().add(new THREE.Vector3(0,0,-12)),sun=new THREE.Mesh(new THREE.SphereGeometry(6,28,20),new THREE.MeshBasicMaterial({color:'#ffbd35',transparent:true,opacity:.9,emissive:'#d47a12',emissiveIntensity:.45}));sun.position.copy(target).add(new THREE.Vector3(0,18,0));this.scene.add(sun);this.waves.push({group:sun,dir:new THREE.Vector3(0,-1,0),life:1.5,hit:new Set(),speed:12,damage:650});this.onToast?.('太阳神剑：时停斩击 · 巨型太阳坠落！');}else if(this.activeWeapon==='demon'){this.spawnBladeWave(260,'#a44cff',null,2);const w=this.waves[this.waves.length-1];w.baseScale=new THREE.Vector3(2.4,1.35,1);w.life=1.45;w.speed=36;for(let i=0;i<24;i++){const shard=new THREE.Mesh(new THREE.BoxGeometry(.06,.32,.04),new THREE.MeshBasicMaterial({color:'#bd79ff',emissive:'#7d20d5',emissiveIntensity:1}));shard.position.set((Math.random()-.5)*2,(Math.random()-.5)*1.6,.1);w.group.add(shard);}this.onToast?.('魔刀千刃：紫色碎片散开，超长刀刃斩击！');}else if(this.activeWeapon==='ak'){for(let i=0;i<8;i++)this.spawnWeaponProjectile(45,42);this.onToast?.('AK47：火力全开！');}else{this.spawnBladeWave(120,this.swordColor,null,2);this.onToast?.('太刀奥义：强力剑气！');}}
+ buildBossRig(type){
+  const staging=new THREE.Group();
+  const model=type===0?makeHulkBoss(staging):makeOtherBoss(staging,type);
+  if(type!==0)this.addBossArmorDetail(model.root,type);
+  model.root.removeFromParent();addFootShade(model.root,2.55);
+  const tones=['#ff5045','#88ebff','#bdff65','#ffab42','#cc63ff','#82dfff'];
+  const accent=new THREE.MeshStandardMaterial({color:'#131f29',emissive:tones[type],emissiveIntensity:1.3,metalness:.65,roughness:.26});
+  const crown=new THREE.Group();crown.name='district-halo';model.root.add(crown);crown.position.set(0,2.17,.45);
+  for(const side of [-1,1]){
+   const arc=new THREE.Mesh(new THREE.TorusGeometry(.64+.024*type,.012,6,46,1.05+type*.13),accent);
+   arc.rotation.z=side<0?Math.PI-(1.05+type*.13)-.17:.17;crown.add(arc);
+  }
+  model.root.traverse(o=>{if(!o.isMesh||!o.castShadow)return;
+   if(!o.geometry.boundingSphere)o.geometry.computeBoundingSphere();
+   if(o.geometry.boundingSphere.radius*Math.max(o.scale.x,o.scale.y,o.scale.z)<.105)o.castShadow=false;
+  });
+  return model;
+ }
+ queueBossRig(){
+  const type=Math.floor((this.districtNumber-1)/6)%6;
+  if(this.bossActive||this.preparedBoss?.type===type||this.bossQueued)return;
+  this.bossQueued=true;
+  const schedule=fn=>window.requestIdleCallback?window.requestIdleCallback(fn,{timeout:2200}):setTimeout(fn,140);
+  const jobs=type===0?[()=>proceduralTexture('#8d8377','skin',91),()=>proceduralSkinBump(91),()=>proceduralTexture('#a2988b','skin',92),()=>proceduralSkinBump(92)]:[];
+  const next=()=>{
+   if(this.bossActive||Math.floor((this.districtNumber-1)/6)%6!==type){this.bossQueued=false;return;}
+   try{
+    if(jobs.length){const tex=jobs.shift()();this.renderer.initTexture(tex);schedule(next);return;}
+    this.preparedBoss={type,model:this.buildBossRig(type)};
+   }catch(error){console.warn('Boss 预热失败，出场时重试',error);}
+   this.bossQueued=false;
+  };
+  schedule(next);
+ }
 spawnBoss(){this.spawnBossType(Math.floor((this.districtNumber-1)/6)%6);}
-spawnBossType(type){if(this.bossActive)return;type=THREE.MathUtils.clamp(Math.floor(Number(type)||0),0,5);const model=type===0?makeHulkBoss(this.scene):makeOtherBoss(this.scene,type);if(type!==0)this.addBossArmorDetail(model.root,type);model.root.scale.setScalar(type===0?.95:type===2?1.28:type===3?1.28:type===4?1.16:type===5?1.18:1.08);const cycle=Math.floor((this.districtNumber-1)/6),bossScale=1+cycle*.28;const hpBase=[700,1150,1650,1850,2100,2300][type];const boss={model,hp:hpBase*bossScale,maxHp:hpBase*bossScale,attack:2.2,stun:0,dead:false,boss:true,bossType:type,damageMultiplier:bossScale};const bossSpawn=this.findBossSpawnPoint(1.65);model.root.position.copy(bossSpawn);const toPlayer=this.player.root.position.clone().sub(bossSpawn);model.root.rotation.y=Math.atan2(-toPlayer.x,-toPlayer.z);boss.spawnIndex=0;boss.lastMoveAt=performance.now();this.addBossLighting(boss);this.enemies.push(boss);if(type===0){hulkSnapshot(boss,'boss-spawned');boss.model.root.userData.hulkDiagnostic=true;boss.model.root.userData.hulkSpawnPosition=boss.model.root.position.toArray();}this.bossActive=true;const names=['赛博暴君','幽影女王','变异巨兽','机甲统领','深渊魔王','死亡骑士'];this.onBoss?.({hp:boss.hp,maxHp:boss.maxHp,show:true,name:names[type]});this.onToast?.('BOSS 来袭：'+names[type]);}
+spawnBossType(type){if(this.bossActive)return;type=THREE.MathUtils.clamp(Math.floor(Number(type)||0),0,5);const warm=this.preparedBoss?.type===type;const model=warm?this.preparedBoss.model:this.buildBossRig(type);if(warm)this.preparedBoss=null;this.scene.add(model.root);model.root.userData.warmSpawn=warm;model.root.scale.setScalar(type===0?.95:type===2?1.28:type===3?1.28:type===4?1.16:type===5?1.18:1.08);const cycle=Math.floor((this.districtNumber-1)/6),bossScale=1+cycle*.28;const hpBase=[700,1150,1650,1850,2100,2300][type];const boss={model,hp:hpBase*bossScale,maxHp:hpBase*bossScale,attack:2.2,stun:0,dead:false,boss:true,bossType:type,damageMultiplier:bossScale};const bossSpawn=this.findBossSpawnPoint(1.65);model.root.position.copy(bossSpawn);const toPlayer=this.player.root.position.clone().sub(bossSpawn);model.root.rotation.y=Math.atan2(-toPlayer.x,-toPlayer.z);boss.spawnIndex=0;boss.lastMoveAt=performance.now();this.addBossLighting(boss);this.enemies.push(boss);if(type===0){hulkSnapshot(boss,'boss-spawned');boss.model.root.userData.hulkDiagnostic=true;boss.model.root.userData.hulkSpawnPosition=boss.model.root.position.toArray();}this.bossActive=true;const names=['赛博暴君','幽影女王','变异巨兽','机甲统领','深渊魔王','死亡骑士'];this.onBoss?.({hp:boss.hp,maxHp:boss.maxHp,show:true,name:names[type]});this.onToast?.('BOSS 来袭：'+names[type]);}
 spawnEncounter(){
   if(this.spawningEncounter)return;
   if(this.chest?.group){this.scene.remove(this.chest.group);this.chest=null;}
@@ -2222,6 +2286,7 @@ spawnEncounter(){
   this.enemies=[];this.bullets=[];this.waves=[];
   const n=(this.districtNumber-1)%6+1;
   this.bossActive=false;this.encounterActive=false;this.encounterCleared=false;this.spawningEncounter=true;
+  if(n<6)this.queueBossRig?.();
   this.onAdvance?.({show:false,district:this.districtNumber});
   this.onDistrict?.(this.districtNumber);
   this.updateUI();
@@ -2517,7 +2582,7 @@ initMinimap(){
   updateEnemy(e,dt){if(e.flashTime>0){e.flashTime=Math.max(0,e.flashTime-dt);if(e.flashTime<=0&&e.flashMats&&!e.dead)for(const entry of e.flashMats){entry.material.emissive.copy(entry.base);entry.material.emissiveIntensity=entry.intensity;}}if(e.boss&&e.bossType===0){
    const root=e.model?.root,playerRoot=this.player?.root,finiteVec=v=>!!v&&Number.isFinite(v.x)&&Number.isFinite(v.y)&&Number.isFinite(v.z);
    if(root&&playerRoot){
-    root.updateMatrixWorld(true);
+    root.updateWorldMatrix(true,false);
     const worldPos=root.getWorldPosition(new THREE.Vector3());
     if(!finiteVec(root.position)||!finiteVec(worldPos)||!finiteVec(playerRoot.position)){
      hulkDiagnosticCode('HULK_INVALID_RUNTIME_POSITION',{localPosition:root.position.toArray(),worldPosition:worldPos.toArray(),playerPosition:playerRoot.position.toArray(),dt,district:this.districtNumber});
@@ -2530,14 +2595,9 @@ initMinimap(){
    const now=performance.now();e.hulkWatchStart??=now;if(now-e.hulkWatchStart<20000&&now-(e.hulkWatchAt||0)>=500){e.hulkWatchAt=now;const p=this.player.root.position,world=root?.getWorldPosition(new THREE.Vector3())||new THREE.Vector3(NaN,NaN,NaN),state={elapsedMs:Math.round(now-e.hulkWatchStart),hp:e.hp,maxHp:e.maxHp,dead:!!e.dead,inEnemies:this.enemies.includes(e),rootVisible:root?.visible,parent:root?.parent?.type||null,sceneAttached:root?.parent===this.scene,position:{x:+world.x.toFixed(2),y:+world.y.toFixed(2),z:+world.z.toFixed(2)},distance:+world.distanceTo(p).toFixed(2),meshVisible:0,meshTotal:0};root?.traverse(o=>{if(o.isMesh){state.meshTotal++;if(o.visible)state.meshVisible++;}});hulkDiagnosticCode('HULK_RUNTIME_STATE',state);if(e.dead)hulkDiagnosticCode('HULK_BOSS_MARKED_DEAD',state);if(!root?.parent)hulkDiagnosticCode('HULK_RUNTIME_DETACHED',state);if(root&&!root.visible)hulkDiagnosticCode('HULK_RUNTIME_HIDDEN',state);}}if(e.dead){if(e.boss&&e.bossType===0)hulkDiagnosticCode('HULK_DEATH_ANIMATION',{hp:e.hp,deathTime:e.deathTime,position:e.model.root.position.toArray()});const rig=e.model;e.deathTime=Math.max(0,(e.deathTime??.85)-dt);if(rig.bones){if(rig.bones.upperarmR)rig.bones.upperarmR.rotation.z-=dt*1.5;if(rig.bones.upperarmL)rig.bones.upperarmL.rotation.z+=dt*1.5;if(rig.bones.lowerarmR)rig.bones.lowerarmR.rotation.x-=dt*.8;}rig.root.rotation.z=THREE.MathUtils.damp(rig.root.rotation.z,.95,4,dt);rig.root.position.y=Math.max(-.45,rig.root.position.y-dt*.55);if(e.deathMats&&e.deathTint&&e.deathTime>0){const k=e.deathTime/.85;for(const entry of e.deathMats){entry.material.emissive.copy(entry.base).lerp(e.deathTint,k*.7);entry.material.emissiveIntensity=Math.max(entry.intensity,.7+1.4*k);}}else if(e.deathTime<=0){e.deathMats=null;}if(e.deathTime<=0)rig.root.visible=false;return;}const m=e.model.root,p=this.player.root;
    if(e.boss&&e.bossType===0&&(!Number.isFinite(m.position.x)||!Number.isFinite(m.position.y)||!Number.isFinite(m.position.z)||!Number.isFinite(p.position.x)||!Number.isFinite(p.position.y)||!Number.isFinite(p.position.z))){m.position.set(Number.isFinite(p.position.x)?p.position.x:0,0,(Number.isFinite(p.position.z)?p.position.z:5)-9);p.position.set(Number.isFinite(p.position.x)?p.position.x:0,0,Number.isFinite(p.position.z)?p.position.z:5);}
    const delta=p.position.clone().sub(m.position),dist=delta.length(),rig=e.model,phase=performance.now()*.001+(Number(e.seed)||0)*.73;
-   if(e.boss&&e.bossType===0&&(!Number.isFinite(dist)||!Number.isFinite(delta.x)||!Number.isFinite(delta.z))){hulkDiagnosticCode('HULK_INVALID_BOSS_VECTOR',{player:p.position.toArray(),boss:m.position.toArray(),delta:delta.toArray(),dist,dt});m.position.set(p.position.x,0,p.position.z-9);return;}if(e.boss&&e.bossType===0){if(rig.root.parent!==this.scene)this.scene.add(rig.root);rig.root.visible=true;rig.root.traverse(o=>{if(o.isMesh){o.visible=true;o.frustumCulled=false;if(o.material){const materials=Array.isArray(o.material)?o.material:[o.material];for(const material of materials){if(material.side!==THREE.DoubleSide){material.side=THREE.DoubleSide;material.needsUpdate=true;}}}}});}if(rig.mixer){
-    // Reset animated bones before evaluating the clip. This makes the mixer
-    // the single source of pose truth and prevents procedural offsets from
-    // accumulating across frames on tracks that are absent from the FBX.
-    if(rig.boneRestPose&&rig.bones)for(const [key,pose] of Object.entries(rig.boneRestPose)){
-     const bone=rig.bones[key];if(!bone)continue;
-     bone.position.copy(pose.position);bone.quaternion.copy(pose.quaternion);bone.scale.copy(pose.scale);
-    }
+   if(e.boss&&e.bossType===0&&(!Number.isFinite(dist)||!Number.isFinite(delta.x)||!Number.isFinite(delta.z))){hulkDiagnosticCode('HULK_INVALID_BOSS_VECTOR',{player:p.position.toArray(),boss:m.position.toArray(),delta:delta.toArray(),dist,dt});m.position.set(p.position.x,0,p.position.z-9);return;}if(e.boss&&e.bossType===0){if(rig.root.parent!==this.scene)this.scene.add(rig.root);rig.root.visible=true;}if(rig.mixer){
+    // Restore the last sampled pose, including tracks skipped by the mixer's change detector.
+    for(const {bone,pose} of rig.poseEntries)bone.quaternion.copy(pose.sampled||pose.quaternion);
     const desired=dist>1.7?(dist>8?'run':'brisk walk'):'idle';
     const next=rig.actions?.[desired]||rig.actions?.idle;
     if(next&&next!==rig.activeAction){
@@ -2550,12 +2610,12 @@ initMinimap(){
      next.time=0;
     }else if(next){next.paused=false;next.timeScale=desired==='run'?1.38:1;}
     rig.mixer.update(dt);
-    rig.mixer.update(0);
+    for(const {bone,pose} of rig.poseEntries)(pose.sampled??=new THREE.Quaternion()).copy(bone.quaternion);
    }e.swingTime=Math.max(0,(e.swingTime||0)-dt);if(rig.bones){
     const swing=e.swingTime>0?Math.sin((.36-e.swingTime)/.36*Math.PI):0;
     const breath=Math.sin(phase*1.35)*.025;
     const rest=rig.boneRestPose||{};
-    const base=(key,axis)=>rest[key]?.quaternion?new THREE.Euler().setFromQuaternion(rest[key].quaternion)[axis]:0;
+    const base=(key,axis)=>rest[key]?.rotation[axis]||0;
     if(rig.bones.upperarmR){
      rig.bones.upperarmR.rotation.x+= (e.ranged?-.72:-swing*1.48)+breath;
      const target=base('upperarmR','z')+(dist>1.7?-.18:-.25);

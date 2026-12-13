@@ -131,6 +131,7 @@ export class EnvironmentSystem {
     this.hemi.intensity=this.baseHemiIntensity;
     const angle=(h/24)*Math.PI*2-Math.PI/2;
     this.sun.position.set(Math.cos(angle)*34,Math.max(3,Math.sin(angle)*42),-18);
+    this.sunOffset=this.sun.position.clone();
     this.sun.intensity=.1+day*1.75*(this.weather==='fog'?.35:this.weather==='rain'?.58:this.weather==='snow'?.72:1);
     this.sun.color.set(this.weather==='snow'?'#dcecff':this.weather==='rain'||this.weather==='fog'?'#a9bac9':twilight>.25?'#ffbd88':'#b8d8ff');
     // Neon spill follows the clock: full strength at night, a third at noon.
@@ -168,6 +169,10 @@ export class EnvironmentSystem {
         }
       }
     }
+    if(center&&this.sunOffset){
+      this.sun.target.position.set(Math.round(center.x*4)/4,0,Math.round(center.z*4)/4);
+      this.sun.position.copy(this.sunOffset).add(this.sun.target.position);
+    }
     this.flash=Math.max(0,this.flash-(dt||0)*2.3);
     const flicker=this.flash>0?this.flash*(1.25+.9*Math.sin(performance.now()*.055)):0;
     this.lightningLight.intensity=flicker*2.8;
@@ -188,7 +193,7 @@ export class EnvironmentSystem {
     this.snow.visible=this.snowLevel>.01;this.snow.material.opacity=.9*this.snowLevel;
     this.rippleGroup.visible=this.rainLevel>.04;
     this.camera.getWorldPosition(this.skyDome.position);
-    if(this.sunVisual.visible){const forward=new THREE.Vector3(0,0,-1).applyQuaternion(this.camera.quaternion).normalize();const up=new THREE.Vector3(0,1,0).applyQuaternion(this.camera.quaternion).normalize();const side=new THREE.Vector3().crossVectors(forward,up).normalize();const azimuth=Math.atan2(this.sun.position.x,-this.sun.position.z);this.sunVisual.position.copy(this.camera.position).addScaledVector(forward,62).addScaledVector(up,13).addScaledVector(side,Math.sin(azimuth)*5);this.sunVisual.quaternion.copy(this.camera.quaternion);}
+    if(this.sunVisual.visible){const forward=new THREE.Vector3(0,0,-1).applyQuaternion(this.camera.quaternion).normalize();const up=new THREE.Vector3(0,1,0).applyQuaternion(this.camera.quaternion).normalize();const side=new THREE.Vector3().crossVectors(forward,up).normalize();const azimuth=Math.atan2(this.sunOffset.x,-this.sunOffset.z);this.sunVisual.position.copy(this.camera.position).addScaledVector(forward,62).addScaledVector(up,13).addScaledVector(side,Math.sin(azimuth)*5);this.sunVisual.quaternion.copy(this.camera.quaternion);}
     if(this.rainLevel>.01){
       for(let i=0;i<this.rainCount;i++){const n=i*6;this.rainPositions[n]+=dt*1.1;this.rainPositions[n+1]-=dt*25;this.rainPositions[n+3]+=dt*1.1;this.rainPositions[n+4]-=dt*25;if(this.rainPositions[n+1]<0)this.resetRain(i);}
       this.rain.position.set(center?.x||0,0,center?.z||0);this.rain.geometry.attributes.position.needsUpdate=true;
