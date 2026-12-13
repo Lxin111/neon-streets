@@ -421,8 +421,8 @@ function makeOtherBoss(scene,type){
   const geo=new THREE.ExtrudeGeometry(shape,{depth:.035,bevelEnabled:true,bevelSegments:2,bevelSize:.012,bevelThickness:.01,steps:1});geo.translate(0,0,-.0175);
   const m=part(geo,material,pos,null,rot,parent);m.material.side=THREE.DoubleSide;m.userData.restRotationZ=rot?.[2]??0;return m;
  };
- const body=orb(type===2?.86:.82,base,[0,1.43,0],type===2?[1.04,.96,.9]:type===1?[.78,1.28,.68]:[1,1.08,.78]);
- const chest=plate(type===1?.86:type===2?1.42:type===3?1.5:type===4?1.12:1.28,.72,.26,trim,[0,1.68,-.66],[.04,0,0]);
+ const body=orb(type===2?.86:.82,base,[0,1.43,0],type===2?[1.04,.96,.9]:type===1?[.69,1.34,.63]:[1,1.08,.78]);
+ const chest=plate(type===1?.78:type===2?1.42:type===3?1.5:type===4?1.12:1.28,.72,.26,trim,[0,1.68,-.66],[.04,0,0]);
  const core=orb(type===1?.24:type===4?.31:.2,glow,[0,1.62,-.82],[1,1.15,.42]);
  // Head, crown/helmet and silhouette-defining facial structures.
  const head=orb(type===2?.52:.43,base,[0,2.48,-.05],type===1?[.72,1.05,.72]:[1,1.08,.9]);
@@ -606,10 +606,10 @@ function makeOtherBoss(scene,type){
  // Shoulder shells, articulated arms and oversized forearm guards.
  const armL=new THREE.Group(),armR=new THREE.Group();armL.position.set(-.66,1.94,0);armR.position.set(.66,1.94,0);root.add(armL,armR);
  for(const [g,side] of [[armL,-1],[armR,1]]){
-  part(type===2?new THREE.CapsuleGeometry(.22,.9,5,10):new THREE.CapsuleGeometry(.16,.72,5,10),base,[side*.12,-.48,0],[type===2?1.35:1,1,1],null,g);
-  part(new THREE.SphereGeometry(.29,18,12),trim,[side*.12,-.12,-.04],[1.35,.82,1],null,g);
-  part(new THREE.BoxGeometry(.34,.55,.48),dark,[side*.12,-.83,-.02],null,[0,0,side*.12],g);
-  part(new THREE.ConeGeometry(.16,.62,8),trim,[side*.12,-1.18,-.05],[1,1,1],[0,0,Math.PI],g);
+  part(new THREE.CapsuleGeometry(type===2?.22:type===1?.105:.16,type===1?.84:type===2?.9:.72,5,10),base,[side*.12,-.48,0],[type===2?1.35:1,1,1],null,g);
+  part(new THREE.SphereGeometry(type===1?.19:.29,18,12),trim,[side*.12,-.12,-.04],[type===1?1.12:1.35,.82,1],null,g);
+  part(new THREE.BoxGeometry(type===1?.24:.34,type===1?.46:.55,type===1?.34:.48),dark,[side*.12,-.83,-.02],null,[0,0,side*.12],g);
+  part(new THREE.ConeGeometry(type===1?.105:.16,type===1?.42:.62,8),trim,[side*.12,-1.18,-.05],[1,1,1],[0,0,Math.PI],g);
   part(new THREE.TorusGeometry(.2,.045,8,20),glow,[side*.12,-.7,-.25],[1,1,1],[Math.PI/2,0,0],g);
  }
  if(type===1){
@@ -635,15 +635,19 @@ function makeOtherBoss(scene,type){
   stinger.rotation.x=Math.PI/2;root.userData.mutantTail=tail;
  }
  // Waist, layered skirt/armor and segmented legs.
- plate(1.04,.34,.72,dark,[0,.88,0]);
+ plate(type===1?.78:1.04,.34,.72,dark,[0,.88,0]);
  for(const side of [-1,1]){
   part(new THREE.BoxGeometry(.42,.72,.18),type===1?dark:trim,[side*.34,.46,-.18],[1,1,1],[0,0,side*(type===1?.18:.06)]);
   const leg=new THREE.Group();leg.position.set(side*.28,.76,0);root.add(leg);
-  part(new THREE.CapsuleGeometry(type===2?.2:.14,.62,4,8),base,[0,-.37,0],null,null,leg);
-  part(new THREE.BoxGeometry(.36,.24,.58),dark,[0,-.78,-.16],null,null,leg);
-  part(new THREE.BoxGeometry(.42,.1,.62),trim,[0,-.9,-.12],null,null,leg);
+  part(new THREE.CapsuleGeometry(type===2?.2:type===1?.105:.14,type===1?.84:.62,4,8),base,[0,-.37,0],null,null,leg);
+  part(new THREE.BoxGeometry(type===1?.28:.36,type===1?.18:.24,type===1?.46:.58),dark,[0,-.78,-.16],null,null,leg);
+  part(new THREE.BoxGeometry(type===1?.3:.42,.1,type===1?.48:.62),trim,[0,-.9,-.12],null,null,leg);
   if(type===5)part(new THREE.ConeGeometry(.14,.55,7),trim,[side*.18,-.45,.05],[1,1,1],[0,0,side*.5],leg);
-  if(type===1)part(new THREE.ConeGeometry(.12,.95,7),dark,[side*.1,-.25,.35],[1,1,.55],[.28,0,side*.2],leg);
+  if(type===1){
+   part(new THREE.ConeGeometry(.045,.24,8),dark,[0,-.91,.16],[1,1,1],[Math.PI,0,0],leg);
+   part(new THREE.BoxGeometry(.08,.24,.09),trim,[0,-.78,.16],null,null,leg);
+   part(new THREE.ConeGeometry(.12,.95,7),dark,[side*.1,-.25,.35],[1,1,.55],[.28,0,side*.2],leg);
+  }
   if(side<0)root.userData.leftLeg=leg;else root.userData.rightLeg=leg;
  }
  // Back-mounted fins, power conduits, runes and small surface greebles.
