@@ -34,6 +34,9 @@ function organicGeometry(profile,segments=32){
  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(vertices,3));g.setIndex(indices);g.computeVertexNormals();return g;
 }
 function organicMesh(parent,profile,material,pos=[0,0,0],segments=32){const m=new THREE.Mesh(organicGeometry(profile,segments),material);m.position.set(...pos);m.castShadow=true;m.receiveShadow=true;parent.add(m);return m;}
+const deathEffectGeometry={ring:new THREE.TorusGeometry(1,.073,6,32),shard:new THREE.TetrahedronGeometry(1)};
+const deathEffectMaterials=new Map();
+function deathEffectMaterial(key,create){let m=deathEffectMaterials.get(key);if(!m){m=create();deathEffectMaterials.set(key,m);}return m;}
 const slashTextureCache=new Map();
 function slashTexture(color){
  const key=String(color||'#39dfff');
@@ -2391,12 +2394,12 @@ releaseWave(){if(this.swordCharge<3){this.onToast?.('剑气蓄力 '+this.swordCh
   e.deathMats=e.flashMats||collectEmissiveMaterials(root);
   e.deathTint??=new THREE.Color();
   e.deathTint.set(accent);
-  const ring=new THREE.Mesh(new THREE.TorusGeometry(.62,.045,6,32),new THREE.MeshBasicMaterial({color:accent,transparent:true,opacity:.92,blending:THREE.AdditiveBlending,depthWrite:false}));
+  const ring=new THREE.Mesh(deathEffectGeometry.ring,deathEffectMaterial('ring-'+accent,()=>new THREE.MeshBasicMaterial({color:accent,transparent:true,opacity:.92,blending:THREE.AdditiveBlending,depthWrite:false})));ring.scale.setScalar(.62);
   ring.rotation.x=Math.PI/2;ring.position.set(origin.x,.1,origin.z);this.scene.add(ring);
   this.particles.push({mesh:ring,vel:new THREE.Vector3(),life:.55,maxLife:.55,expand:7.5,fade:true,baseOpacity:.92,gravity:0});
   for(let i=0;i<20;i++){
    const life=.5+Math.random()*.35;
-   const shard=new THREE.Mesh(new THREE.TetrahedronGeometry(.03+Math.random()*.045),new THREE.MeshBasicMaterial({color:i%4===0?'#eaffff':accent,transparent:true,opacity:.95,blending:THREE.AdditiveBlending,depthWrite:false}));
+   const shardColor=i%4===0?'#eaffff':accent;const shard=new THREE.Mesh(deathEffectGeometry.shard,deathEffectMaterial('shard-'+shardColor,()=>new THREE.MeshBasicMaterial({color:shardColor,transparent:true,opacity:.95,blending:THREE.AdditiveBlending,depthWrite:false})));shard.scale.setScalar(.03+Math.random()*.045);
    shard.position.set(origin.x+(Math.random()-.5)*.55,origin.y+.35+Math.random()*1.35,origin.z+(Math.random()-.5)*.55);
    this.scene.add(shard);
    this.particles.push({mesh:shard,vel:new THREE.Vector3((Math.random()-.5)*4.2,1.4+Math.random()*3.4,(Math.random()-.5)*4.2),life,maxLife:life,gravity:4.5,spin:new THREE.Vector3((Math.random()-.5)*16,(Math.random()-.5)*16,(Math.random()-.5)*16),fade:true,baseOpacity:.95});
