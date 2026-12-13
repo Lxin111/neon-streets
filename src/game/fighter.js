@@ -635,6 +635,39 @@ function makeOtherBoss(scene,type){
   }
   plate(.12,.19,.09,trim,[0,2.29,-.48]);
  }
+ // Optical glass assemblies: layered lenses, machined bezels and internal iris details.
+ // The transparent outer surfaces catch scene reflections while the emissive
+ // apertures remain readable in low-key neon lighting.
+ const opticGlass=new THREE.MeshPhysicalMaterial({color:type===3?'#5b301d':'#173b4b',metalness:.42,roughness:.12,transparent:true,opacity:.46,depthWrite:false,clearcoat:1,clearcoatRoughness:.08});
+ const opticRim=new THREE.MeshStandardMaterial({color:type===3?'#9b7857':'#9bbbc8',metalness:.94,roughness:.2});
+ const opticGlow=new THREE.MeshStandardMaterial({color:p.glow,emissive:p.glow,emissiveIntensity:1.35,metalness:.48,roughness:.16});
+ const optics=[];
+ if(type===3){
+  const visorFrame=part(new THREE.BoxGeometry(.72,.19,.065),dark,[0,2.515,-.478]);
+  const visorGlass=part(new THREE.BoxGeometry(.635,.105,.018),opticGlass,[0,2.52,-.522]);
+  visorGlass.material=opticGlass;optics.push(visorGlass);
+  for(const side of [-1,1]){
+   const rim=part(new THREE.TorusGeometry(.061,.012,8,24),opticRim,[side*.235,2.52,-.54],[1,.72,.42],[Math.PI/2,0,0]);
+   const iris=part(new THREE.SphereGeometry(.034,16,12),opticGlow,[side*.235,2.52,-.548],[1,.72,.38]);
+   optics.push(iris);rim.castShadow=false;
+  }
+  part(new THREE.BoxGeometry(.38,.012,.012),opticRim,[0,2.445,-.526]);
+ }else if(type===5){
+  for(const side of [-1,1]){
+   const rim=part(new THREE.TorusGeometry(.078,.014,8,28),opticRim,[side*.19,2.55,-.49],[1,.72,.42],[Math.PI/2,0,0]);
+   const lens=part(new THREE.SphereGeometry(.064,20,14),opticGlass,[side*.19,2.55,-.49],[1,.72,.3]);
+   const iris=part(new THREE.SphereGeometry(.031,16,12),opticGlow,[side*.19,2.55,-.514],[1,.72,.3]);
+   optics.push(lens,iris);rim.castShadow=false;
+  }
+  part(new THREE.BoxGeometry(.22,.035,.025),dark,[0,2.55,-.46]);
+ }else if(type===1){
+  for(const side of [-1,1]){
+   const rim=part(new THREE.TorusGeometry(.067,.012,8,24),opticRim,[side*.14,2.52,-.515],[1,.78,.38],[Math.PI/2,0,0]);
+   const lens=part(new THREE.SphereGeometry(.052,18,12),opticGlass,[side*.14,2.52,-.505],[1,.78,.34]);
+   optics.push(lens);rim.castShadow=false;
+  }
+ }
+ root.userData.bossOptics=optics;
  // Helmet engineering pass: recessed vents, edge rails and service fasteners.
  // These small constructed details are placed on the front-facing helmet planes.
  if(type===1){
