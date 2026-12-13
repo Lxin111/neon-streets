@@ -1275,6 +1275,7 @@ export async function createWorld(onProgress = () => {}) {
   // Screen-space AO grounds feet, curb edges, props and facade recesses with
   // contact shading. It is reserved for the high preset to protect frame time.
   const ssaoPass=new SSAOPass(scene,camera,innerWidth,innerHeight);
+  ssaoPass.kernelSize=16;
   ssaoPass.kernelRadius=9;
   ssaoPass.minDistance=.0015;
   ssaoPass.maxDistance=.12;
