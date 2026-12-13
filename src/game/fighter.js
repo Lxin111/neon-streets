@@ -1426,9 +1426,17 @@ export class FighterGame{
  addBossArmorDetail(root,type){
   if(!root)return;
   const metalGrain=gearMetalSurface();
-  // Directional micro-grain gives large armor panels a machined alloy finish.
-  const armor=new THREE.MeshStandardMaterial({color:type===2?'#7895aa':'#4a344f',metalness:.86,roughness:.31,bumpMap:metalGrain,bumpScale:.006,roughnessMap:metalGrain});
-  const trim=new THREE.MeshStandardMaterial({color:type===2?'#c5d8e5':'#d8a5ff',metalness:.94,roughness:.23,bumpMap:metalGrain,bumpScale:.0035,roughnessMap:metalGrain,emissive:type===3?'#7130a8':'#16384d',emissiveIntensity:.5});
+  // Six distinct alloy palettes keep each boss readable under the same city lighting.
+  const palette=[
+   {armor:'#303943',trim:'#b65a62',glow:'#ff334f',metal:.84,rough:.32},
+   {armor:'#465b70',trim:'#b8d9ed',glow:'#65dfff',metal:.9,rough:.25},
+   {armor:'#7895aa',trim:'#c5d8e5',glow:'#7acbff',metal:.78,rough:.38},
+   {armor:'#454052',trim:'#d0a4ff',glow:'#a34cff',metal:.9,rough:.24},
+   {armor:'#30263f',trim:'#b56be8',glow:'#d02cff',metal:.82,rough:.3},
+   {armor:'#394b5a',trim:'#c4e5f2',glow:'#8ce9ff',metal:.92,rough:.22}
+  ][type]||{armor:'#4a344f',trim:'#d8a5ff',glow:'#7130a8',metal:.86,rough:.31};
+  const armor=new THREE.MeshStandardMaterial({color:palette.armor,metalness:palette.metal,roughness:palette.rough,bumpMap:metalGrain,bumpScale:.006,roughnessMap:metalGrain});
+  const trim=new THREE.MeshStandardMaterial({color:palette.trim,metalness:.94,roughness:Math.max(.18,palette.rough-.06),bumpMap:metalGrain,bumpScale:.0035,roughnessMap:metalGrain,emissive:palette.glow,emissiveIntensity:.42});
   for(const side of [-1,1]){
    const pauldron=new THREE.Mesh(new THREE.SphereGeometry(.25,24,18),armor);pauldron.position.set(side*.43,1.62,-.04);pauldron.scale.set(1.3,.8,1.15);pauldron.castShadow=true;root.add(pauldron);
    const trimRing=new THREE.Mesh(new THREE.TorusGeometry(.2,.025,8,28),trim);trimRing.position.set(side*.43,1.61,-.17);trimRing.rotation.y=Math.PI/2;root.add(trimRing);
