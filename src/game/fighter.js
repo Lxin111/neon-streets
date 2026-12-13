@@ -629,6 +629,66 @@ function makeOtherBoss(scene,type){
   }
   plate(.12,.19,.09,trim,[0,2.29,-.48]);
  }
+ // Helmet engineering pass: recessed vents, edge rails and service fasteners.
+ // These small constructed details are placed on the front-facing helmet planes.
+ if(type===1){
+  // Ghost Queen: narrow crown diadem and paired temple sensor housings.
+  plate(.42,.075,.045,trim,[0,2.82,-.285],[0,0,0]);
+  plate(.22,.035,.025,glow,[0,2.82,-.316],[0,0,0]);
+  for(const side of [-1,1]){
+   const temple=part(new THREE.SphereGeometry(.105,16,12),dark,[side*.355,2.52,-.16],[1.15,.72,.55]);
+   temple.castShadow=true;
+   part(new THREE.TorusGeometry(.073,.012,6,18),glow,[side*.355,2.52,-.218],[1,.72,.5],[Math.PI/2,0,0]);
+   for(let i=0;i<3;i++)part(new THREE.BoxGeometry(.035,.012,.012),trim,[side*(.31+i*.035),2.36,-.49]);
+  }
+ }else if(type===2){
+  // Mutant Beast: armored brow, cheek guards and paired respiratory ports.
+  plate(.72,.12,.085,dark,[0,2.69,-.285],[0,0,0]);
+  for(const side of [-1,1]){
+   plate(.2,.26,.08,trim,[side*.31,2.35,-.37],[0,0,-side*.24]);
+   const port=part(new THREE.CylinderGeometry(.045,.045,.022,12),dark,[side*.105,2.2,-.535],[1,1,1],[Math.PI/2,0,0]);
+   port.castShadow=false;
+   part(new THREE.TorusGeometry(.047,.009,6,16),trim,[side*.105,2.2,-.55],[1,1,.45],[Math.PI/2,0,0]);
+  }
+  for(let i=0;i<5;i++){
+   const x=(i-2)*.105;
+   part(new THREE.BoxGeometry(.045,.014,.012),glow,[x,2.17,-.555],[1,1,1],[0,0,(i-2)*.08]);
+  }
+ }else if(type===3){
+  // Mech Commander: machined forehead brow and modular temple data ports.
+  plate(.76,.11,.075,trim,[0,2.72,-.34],[0,0,0]);
+  for(const side of [-1,1]){
+   plate(.16,.3,.08,dark,[side*.43,2.48,-.27],[0,0,-side*.12]);
+   for(let i=0;i<3;i++){
+    const diode=part(new THREE.BoxGeometry(.035,.025,.018),i===1?glow:trim,[side*(.43+i*.045),2.48-i*.055,-.323]);
+    diode.castShadow=false;
+   }
+  }
+ }else if(type===4){
+  // Abyss Demon: layered brow horns sockets and segmented forehead runes.
+  plate(.62,.12,.075,dark,[0,2.7,-.32],[0,0,0]);
+  for(let i=0;i<5;i++){
+   const x=(i-2)*.09;
+   part(new THREE.BoxGeometry(.035,.075,.018),glow,[x,2.66,-.37],[1,1,1],[0,0,(i-2)*.12]);
+  }
+  for(const side of [-1,1]){
+   const hornSocket=part(new THREE.TorusGeometry(.105,.022,7,20),trim,[side*.24,2.77,-.12],[1,.82,.7],[Math.PI/2,0,0]);
+   hornSocket.castShadow=false;
+  }
+ }else if(type===5){
+  // Death Knight: layered brow visor, cheek rivets and narrow breathing grille.
+  plate(.72,.13,.085,trim,[0,2.69,-.34],[0,0,0]);
+  plate(.48,.035,.025,glow,[0,2.65,-.392],[0,0,0]);
+  for(let row=0;row<2;row++)for(let col=0;col<5;col++){
+   const x=(col-2)*.065;
+   const vent=part(new THREE.BoxGeometry(.028,.012,.012),dark,[x,2.24-row*.028,-.535]);
+   vent.castShadow=false;
+  }
+  for(const side of [-1,1]){
+   const cheekBolt=part(new THREE.SphereGeometry(.026,10,8),trim,[side*.34,2.37,-.43]);
+   cheekBolt.castShadow=false;
+  }
+ }
  // Optical micro-detail: inset irises, dark pupils and tiny specular lenses
  // create readable eye depth without changing each boss's established silhouette.
  if(type===3){
