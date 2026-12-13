@@ -169,7 +169,7 @@ function makeFighter(scene,isEnemy=false,index=0){
  // hover above the wet asphalt in the default 21:24 rain scene.
  const blob=new THREE.Mesh(new THREE.PlaneGeometry(isEnemy?1.3:1.05,isEnemy?1.3:1.05),new THREE.MeshBasicMaterial({map:contactShadowTexture(),transparent:true,opacity:isEnemy?.52:.34,depthWrite:false,toneMapped:false}));
  blob.rotation.x=-Math.PI/2;blob.position.y=.108;blob.renderOrder=1;blob.userData.contactShadow=true;blob.name='contact-shadow';root.add(blob);
- organicMesh(root,[[.94,.22,.2],[1.08,.34,.25],[1.3,.4,.28],[1.52,.43,.27],[1.7,.3,.22],[1.82,.18,.16]],isEnemy?suit:dark);mesh(root,new THREE.BoxGeometry(.68,.58,.16),isEnemy?suit:red,[0,1.42,-.24]);
+ organicMesh(root,[[.94,.22,.2],[1.08,.34,.25],[1.3,.4,.28],[1.52,.43,.27],[1.7,.3,.22],[1.82,.18,.16]],isEnemy?suit:dark);organicMesh(root,[[1.12,.28,.12],[1.2,.34,.15],[1.38,.36,.17],[1.56,.34,.16],[1.68,.25,.13],[1.72,.16,.1]],isEnemy?suit:red,[0,0,-.24],36);
  let cloak=null,sword=null,gun=null;
  if(!isEnemy){
   organicMesh(root,[[1.86,.13,.13],[1.94,.21,.18],[2.08,.23,.19],[2.2,.19,.17],[2.27,.11,.12]],skin);
@@ -183,11 +183,11 @@ function makeFighter(scene,isEnemy=false,index=0){
  const armL=organicMesh(root,[[-.34,.075,.09],[-.22,.12,.12],[-.04,.14,.13],[.16,.13,.12],[.32,.09,.085]],isEnemy?suit:dark,[-.46,1.42,0]),armR=organicMesh(root,[[-.34,.075,.09],[-.22,.12,.12],[-.04,.14,.13],[.16,.13,.12],[.32,.09,.085]],isEnemy?suit:dark,[.46,1.42,0]);
  organicMesh(root,[[-.06,.07,.075],[.02,.11,.09],[.13,.1,.08],[.2,.055,.06]],skin,[-.48,1.12,0]);organicMesh(root,[[-.06,.07,.075],[.02,.11,.09],[.13,.1,.08],[.2,.055,.06]],skin,[.48,1.12,0]);
  const armor=mat(isEnemy?'#263747':'#202c3b',.28,.78),edge=mat('#718da0',.24,.82),glowMat=new THREE.MeshStandardMaterial({color:'#6ff4ff',metalness:.35,roughness:.2,emissive:'#10cfff',emissiveIntensity:1.35});
-  mesh(root,new THREE.BoxGeometry(.58,.34,.2),armor,[0,1.55,-.34]);
-  mesh(root,new THREE.BoxGeometry(.48,.09,.22),edge,[0,1.76,-.34]);
+  organicMesh(root,[[1.37,.24,.055],[1.43,.3,.085],[1.55,.31,.09],[1.67,.28,.08],[1.72,.19,.055]],armor,[0,0,-.34],32);
+  organicMesh(root,[[1.72,.17,.055],[1.76,.24,.065],[1.81,.21,.06],[1.84,.12,.04]],edge,[0,0,-.34],28);
   const reactor=mesh(root,new THREE.OctahedronGeometry(.105,1),glowMat,[0,1.53,-.47]);reactor.rotation.z=Math.PI/4;
-  mesh(root,new THREE.BoxGeometry(.1,.48,.08),edge,[-.34,1.42,-.23],[0,0,-.08]);
-  mesh(root,new THREE.BoxGeometry(.1,.48,.08),edge,[.34,1.42,-.23],[0,0,.08]);
+  mesh(root,new THREE.CapsuleGeometry(.055,.36,5,10),edge,[-.34,1.42,-.23],[0,0,-.08]);
+  mesh(root,new THREE.CapsuleGeometry(.055,.36,5,10),edge,[.34,1.42,-.23],[0,0,.08]);
   mesh(root,new THREE.BoxGeometry(.42,.09,.12),glowMat,[0,1.17,-.29]);
   const legL=organicMesh(root,[[-.28,.105,.12],[-.14,.14,.14],[.06,.16,.15],[.27,.14,.13],[.48,.1,.1]],mat('#111b28',.3,.72),[-.2,.48,0]),legR=organicMesh(root,[[-.28,.105,.12],[-.14,.14,.14],[.06,.16,.15],[.27,.14,.13],[.48,.1,.1]],mat('#111b28',.3,.72),[.2,.48,0]);
   for(const x of [-.2,.2]){
