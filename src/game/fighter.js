@@ -430,6 +430,27 @@ function makeOtherBoss(scene,type){
  const body=part(organicGeometry(type===2?[[.56,.38,.32],[.72,.54,.42],[1.0,.78,.52],[1.28,.82,.58],[1.56,.7,.52],[1.82,.94,.66],[2.05,.72,.5],[2.18,.42,.34]]:bodyProfiles[type]||bodyProfiles[5],40),base,[0,0,0]);
  const chest=plate(type===1?.78:type===2?1.42:type===3?1.5:type===4?1.12:1.28,.72,.26,trim,[0,1.68,-.66],[.04,0,0]);
  const core=orb(type===1?.12:type===4?.31:.2,glow,[0,1.62,-.82],[1,1.15,.42]);
+ // Neck-to-torso transition: layered gorget, clavicle guards and rear spine plates.
+ // These overlap the chest edge to hide the floating-head look in close views.
+ const neckDark=type===2?dark:base;
+ part(new THREE.CylinderGeometry(.235,.29,.2,20,1,true),neckDark,[0,2.19,-.015],[1,1,1],[0,0,0]);
+ part(new THREE.TorusGeometry(.245,.035,8,28),trim,[0,2.25,-.015],[1,1,.92],[Math.PI/2,0,0]);
+ for(const side of [-1,1]){
+  const clavicle=plate(.48,.16,.095,type===2?dark:trim,[side*.28,2.08,-.37],[0,0,-side*.16]);
+  clavicle.castShadow=true;
+  plate(.28,.2,.075,dark,[side*.42,2.0,-.28],[0,0,-side*.24]);
+  const collarStud=part(new THREE.SphereGeometry(.026,10,8),glow,[side*.36,2.12,-.435],[1,1,.5]);
+  collarStud.castShadow=false;
+ }
+ plate(.36,.24,.09,dark,[0,2.12,-.39],[0,0,0]);
+ // A segmented dorsal ridge gives rear camera angles a designed silhouette.
+ for(let i=0;i<5;i++){
+  const y=1.98-i*.22;
+  const spinePlate=plate(.2-i*.018,.17,.075,i%2?base:trim,[0,y,.39+i*.012],[0,0,0]);
+  spinePlate.castShadow=true;
+  if(i<4)part(new THREE.SphereGeometry(.028,9,7),glow,[0,y-.105,.435+i*.012],[1,1,.55]);
+ }
+
  // Head, crown/helmet and silhouette-defining facial structures.
  const headProfile=type===1?[[-.34,.22,.2],[-.24,.3,.25],[-.08,.34,.28],[.12,.32,.27],[.29,.25,.22],[.38,.12,.13]]:type===2?[[-.36,.28,.24],[-.22,.4,.34],[0,.49,.39],[.2,.43,.35],[.34,.3,.26],[.4,.16,.15]]:type===4?[[-.34,.24,.22],[-.2,.34,.28],[0,.39,.31],[.18,.36,.29],[.32,.27,.23],[.39,.14,.14]]:[[-.34,.25,.22],[-.2,.34,.29],[0,.4,.33],[.18,.37,.3],[.32,.28,.24],[.4,.15,.15]];
  const head=part(organicGeometry(headProfile,36),base,[0,2.48,-.05]);
