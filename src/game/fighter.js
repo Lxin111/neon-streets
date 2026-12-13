@@ -398,7 +398,7 @@ function makeOtherBoss(scene,type){
   2:{base:'#98918c',trim:'#51464b',glow:'#ff405b',dark:'#171519'}, // Mutant Beast
   3:{base:'#25313c',trim:'#a6bac9',glow:'#ff9a3d',dark:'#101a24'}, // Mech Commander
   4:{base:'#26152f',trim:'#c15bff',glow:'#ff3c76',dark:'#100b1c'}, // Abyss Demon
-  5:{base:'#303b45',trim:'#d1b77d',glow:'#8ce9ff',dark:'#141b24'}  // Death Knight
+  5:{base:'#303b45',trim:'#b9c4d0',glow:'#8ce9ff',dark:'#111821'}  // Death Knight
  };
  const p=palettes[type]||palettes[2], organic=type===2||type===4;
  const base=type===2?mat(p.base,.88,.02):texturedMat(p.base,organic?'stone':'metal',420+type,.72,organic?.78:.36);
