@@ -430,6 +430,26 @@ function makeOtherBoss(scene,type){
  const body=part(organicGeometry(type===2?[[.56,.38,.32],[.72,.54,.42],[1.0,.78,.52],[1.28,.82,.58],[1.56,.7,.52],[1.82,.94,.66],[2.05,.72,.5],[2.18,.42,.34]]:bodyProfiles[type]||bodyProfiles[5],40),base,[0,0,0]);
  const chest=plate(type===1?.78:type===2?1.42:type===3?1.5:type===4?1.12:1.28,.72,.26,trim,[0,1.68,-.66],[.04,0,0]);
  const core=orb(type===1?.12:type===4?.31:.2,glow,[0,1.62,-.82],[1,1.15,.42]);
+ // Precision reactor housing: concentric machined rims, locking tabs and
+ // short radial conduits make the chest core feel mounted into the armor.
+ const coreRadius=type===1?.12:type===4?.31:.2;
+ const housingRadius=coreRadius*1.48;
+ const housingMat=type===2?trim:dark;
+ part(new THREE.TorusGeometry(housingRadius,.027,8,36),housingMat,[0,1.62,-.846]);
+ part(new THREE.TorusGeometry(housingRadius*.78,.012,6,32),glow,[0,1.62,-.858]);
+ for(let i=0;i<4;i++){
+  const a=i*Math.PI/2+Math.PI/4,x=Math.cos(a)*housingRadius*1.12,y=1.62+Math.sin(a)*housingRadius*1.12;
+  const lock=part(new THREE.BoxGeometry(.075,.035,.035),trim,[x,y,-.842],[1,1,1],[0,0,a]);
+  lock.castShadow=false;
+ }
+ for(const side of [-1,1]){
+  const conduit=new THREE.CatmullRomCurve3([
+   new THREE.Vector3(side*housingRadius*.8,1.62,-.85),
+   new THREE.Vector3(side*(housingRadius+.09),1.68,-.79),
+   new THREE.Vector3(side*(housingRadius+.17),1.76,-.72)
+  ]);
+  part(new THREE.TubeGeometry(conduit,12,.012,6,false),glow,[0,0,0]);
+ }
  // Neck-to-torso transition: layered gorget, clavicle guards and rear spine plates.
  // These overlap the chest edge to hide the floating-head look in close views.
  const neckDark=type===2?dark:base;
