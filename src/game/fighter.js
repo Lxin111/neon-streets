@@ -1594,6 +1594,100 @@ export class FighterGame{
    const crestLine=new THREE.Mesh(new THREE.CylinderGeometry(.012,.012,.52,8),trim);
    crestLine.position.set(0,1.99,.31);root.add(crestLine);
   }
+  // Rear-facing power architecture: visible from flanks and behind, with a
+  // different silhouette for every boss instead of a shared backpack.
+  const rearDark=new THREE.MeshStandardMaterial({color:'#111923',metalness:.76,roughness:.3,bumpMap:metalGrain,bumpScale:.006});
+  const rearGlow=new THREE.MeshStandardMaterial({color:palette.glow,emissive:palette.glow,emissiveIntensity:1.15,metalness:.48,roughness:.2});
+  const rearPlate=new THREE.Mesh(new THREE.BoxGeometry(.48,.56,.16),rearDark);
+  rearPlate.position.set(0,1.48,.34);rearPlate.castShadow=true;root.add(rearPlate);
+  const rearSpine=new THREE.Mesh(new THREE.CylinderGeometry(.045,.065,.72,12),trim);
+  rearSpine.position.set(0,1.5,.46);root.add(rearSpine);
+  for(let i=0;i<4;i++){
+   const clamp=new THREE.Mesh(new THREE.BoxGeometry(.62,.045,.12),armor);
+   clamp.position.set(0,1.25+i*.16,.39);root.add(clamp);
+   for(const side of [-1,1]){
+    const bolt=new THREE.Mesh(new THREE.SphereGeometry(.022,10,8),trim);
+    bolt.position.set(side*.25,1.25+i*.16,.47);root.add(bolt);
+   }
+  }
+  if(type===0){
+   // Juggernaut: twin armored heat exchangers.
+   for(const side of [-1,1]){
+    const pod=new THREE.Mesh(new THREE.CylinderGeometry(.13,.17,.72,12),rearDark);
+    pod.position.set(side*.34,1.53,.43);pod.rotation.x=Math.PI/2;root.add(pod);
+    for(let i=0;i<5;i++){
+     const fin=new THREE.Mesh(new THREE.BoxGeometry(.24,.035,.16),trim);
+     fin.position.set(side*.34,1.25+i*.13,.54);root.add(fin);
+    }
+    const exhaust=new THREE.Mesh(new THREE.CylinderGeometry(.085,.11,.035,16),rearGlow);
+    exhaust.position.set(side*.34,1.53,.8);exhaust.rotation.x=Math.PI/2;root.add(exhaust);
+   }
+  }else if(type===1){
+   // Ghost Queen: floating twin stabilizer rings.
+   for(const side of [-1,1]){
+    const ring=new THREE.Mesh(new THREE.TorusGeometry(.2,.027,8,28),rearGlow);
+    ring.position.set(side*.3,1.53,.52);ring.rotation.y=Math.PI/2;root.add(ring);
+    const hub=new THREE.Mesh(new THREE.OctahedronGeometry(.105,1),rearDark);
+    hub.position.set(side*.3,1.53,.48);root.add(hub);
+    for(let i=0;i<3;i++){
+     const vane=new THREE.Mesh(new THREE.BoxGeometry(.035,.3,.07),armor);
+     vane.position.set(side*(.3+i*.06),1.52,.39);vane.rotation.z=side*.22;root.add(vane);
+    }
+   }
+  }else if(type===2){
+   // Mutant Beast: exposed bio-mechanical spinal growth and paired pumps.
+   for(let i=0;i<5;i++){
+    const vertebra=new THREE.Mesh(new THREE.SphereGeometry(.105,14,10),armor);
+    vertebra.position.set(0,1.2+i*.16,.51);vertebra.scale.set(1.15,.72,.75);root.add(vertebra);
+   }
+   for(const side of [-1,1]){
+    const pump=new THREE.Mesh(new THREE.SphereGeometry(.16,16,12),rearDark);
+    pump.position.set(side*.34,1.43,.46);pump.scale.set(1,.85,1.2);root.add(pump);
+    const tube=new THREE.Mesh(new THREE.TorusGeometry(.12,.018,7,20),rearGlow);
+    tube.position.set(side*.34,1.43,.57);root.add(tube);
+   }
+  }else if(type===3){
+   // Mech Commander: angular reactor pack with twin vertical exhausts.
+   const reactor=new THREE.Mesh(new THREE.BoxGeometry(.58,.62,.2),armor);
+   reactor.position.set(0,1.53,.49);root.add(reactor);
+   for(const side of [-1,1]){
+    const exhaust=new THREE.Mesh(new THREE.CylinderGeometry(.085,.12,.58,10),rearDark);
+    exhaust.position.set(side*.22,1.55,.66);root.add(exhaust);
+    const nozzle=new THREE.Mesh(new THREE.CylinderGeometry(.055,.075,.035,12),rearGlow);
+    nozzle.position.set(side*.22,1.55,.96);nozzle.rotation.x=Math.PI/2;root.add(nozzle);
+   }
+   for(let i=0;i<3;i++){
+    const status=new THREE.Mesh(new THREE.BoxGeometry(.28,.025,.018),rearGlow);
+    status.position.set(0,1.34+i*.15,.61);root.add(status);
+   }
+  }else if(type===4){
+   // Abyss Demon: broken halo and suspended energy conduits.
+   const halo=new THREE.Mesh(new THREE.TorusGeometry(.36,.035,8,36,Math.PI*1.55),rearGlow);
+   halo.position.set(0,1.63,.52);root.add(halo);
+   for(const side of [-1,1]){
+    const conduit=new THREE.Mesh(new THREE.CatmullRomCurve3([
+     new THREE.Vector3(side*.12,1.22,.49),
+     new THREE.Vector3(side*.32,1.42,.56),
+     new THREE.Vector3(side*.27,1.78,.52)
+    ]),rearDark);
+    const tube=new THREE.Mesh(new THREE.TubeGeometry(conduit,18,.035,8,false),rearGlow);
+    root.add(tube);
+    const shard=new THREE.Mesh(new THREE.ConeGeometry(.09,.34,7),armor);
+    shard.position.set(side*.38,1.82,.48);shard.rotation.z=side*.5;root.add(shard);
+   }
+  }else if(type===5){
+   // Death Knight: cold-fusion battery and symmetrical frost radiators.
+   const battery=new THREE.Mesh(new THREE.OctahedronGeometry(.22,1),rearGlow);
+   battery.position.set(0,1.52,.55);root.add(battery);
+   for(const side of [-1,1]){
+    const radiator=new THREE.Mesh(new THREE.BoxGeometry(.13,.68,.12),armor);
+    radiator.position.set(side*.34,1.52,.49);root.add(radiator);
+    for(let i=0;i<5;i++){
+     const fin=new THREE.Mesh(new THREE.BoxGeometry(.22,.035,.15),trim);
+     fin.position.set(side*.34,1.25+i*.13,.52);root.add(fin);
+    }
+   }
+  }
  }
  bind(){
   window.addEventListener('pointerdown',()=>this.audio.unlock(),{once:true,passive:true});
