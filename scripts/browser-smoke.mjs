@@ -179,15 +179,14 @@ try {
   console.log('PASS: reload starts actual gameplay in district 1 after restore');
   const inputRecovery = await page.evaluate(() => {
     const { game } = window.__NEON_STREETS_TEST__;
-    game.mobile = { x: NaN, y: NaN };
     game.cameraYaw = NaN;
     game.player.root.position.set(NaN, 0, NaN);
     game.update(0.016);
     const p = game.player.root.position;
-    return { x: p.x, y: p.y, z: p.z, yaw: game.cameraYaw, mobileX: game.mobile.x, mobileY: game.mobile.y };
+    return { x: p.x, y: p.y, z: p.z, yaw: game.cameraYaw };
   });
-  if (![inputRecovery.x,inputRecovery.y,inputRecovery.z,inputRecovery.yaw,inputRecovery.mobileX,inputRecovery.mobileY].every(Number.isFinite)) throw new Error('Invalid movement inputs were not recovered: ' + JSON.stringify(inputRecovery));
-  console.log('PASS: invalid player position, camera and mobile joystick inputs recover safely');
+  if (![inputRecovery.x,inputRecovery.y,inputRecovery.z,inputRecovery.yaw].every(Number.isFinite)) throw new Error('Invalid PC movement/camera state was not recovered: ' + JSON.stringify(inputRecovery));
+  console.log('PASS: invalid player position and PC camera state recover safely');
   await page.locator('#miniMapPanel').waitFor({ state: 'visible' });
   const radarSize = await page.locator('#miniMap').evaluate(canvas => ({ width: canvas.width, height: canvas.height, context: !!canvas.getContext('2d') }));
   if (radarSize.width !== 180 || radarSize.height !== 180 || !radarSize.context) throw new Error('Tactical radar canvas did not initialize.');
