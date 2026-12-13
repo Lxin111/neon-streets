@@ -1607,8 +1607,11 @@ export class FighterGame{
    {armor:'#30263f',trim:'#b56be8',glow:'#d02cff',metal:.82,rough:.3},
    {armor:'#394b5a',trim:'#c4e5f2',glow:'#8ce9ff',metal:.92,rough:.22}
   ][type]||{armor:'#4a344f',trim:'#d8a5ff',glow:'#7130a8',metal:.86,rough:.31};
-  const armor=new THREE.MeshStandardMaterial({color:palette.armor,metalness:palette.metal,roughness:palette.rough,bumpMap:metalGrain,bumpScale:.006,roughnessMap:metalGrain});
-  const trim=new THREE.MeshStandardMaterial({color:palette.trim,metalness:.94,roughness:Math.max(.18,palette.rough-.06),bumpMap:metalGrain,bumpScale:.0035,roughnessMap:metalGrain,emissive:palette.glow,emissiveIntensity:.42});
+  const armor=new THREE.MeshStandardMaterial({color:palette.armor,metalness:palette.metal,roughness:palette.rough,bumpMap:metalGrain,bumpScale:.008,roughnessMap:metalGrain,emissive:palette.trim,emissiveIntensity:.075});
+  const trim=new THREE.MeshStandardMaterial({color:palette.trim,metalness:.94,roughness:Math.max(.18,palette.rough-.06),bumpMap:metalGrain,bumpScale:.0045,roughnessMap:metalGrain,emissive:palette.glow,emissiveIntensity:.3});
+  const secondary=new THREE.MeshStandardMaterial({color:new THREE.Color(palette.armor).multiplyScalar(1.32),metalness:Math.max(.58,palette.metal-.12),roughness:Math.min(.52,palette.rough+.1),bumpMap:metalGrain,bumpScale:.01,roughnessMap:metalGrain});
+  const gasket=new THREE.MeshStandardMaterial({color:'#101820',metalness:.38,roughness:.72});
+  const microTrim=new THREE.MeshStandardMaterial({color:palette.trim,metalness:.96,roughness:.2,emissive:palette.glow,emissiveIntensity:.18});
   // Subtle grazing-angle alloy reflections make bevels and plate boundaries
   // readable in dark scenes without turning the armor into a neon outline.
   const edgeColor=new THREE.Color(palette.glow);
