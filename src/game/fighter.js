@@ -1598,6 +1598,7 @@ export class FighterGame{
   reactorBezel.position.set(0,1.35,-.315);root.add(reactorBezel);
   const reactorInner=new THREE.Mesh(new THREE.TorusGeometry(type===3?.205:.145,.008,8,40),trim);
   reactorInner.position.set(0,1.35,-.326);root.add(reactorInner);
+  root.userData.bossReactor={core,bezel:reactorBezel,inner:reactorInner,trim,baseIntensity:trim.emissiveIntensity};
   for(let i=0;i<8;i++){
    const angle=i*Math.PI/4,radius=type===3?.245:.19;
    const indexMark=new THREE.Mesh(new THREE.BoxGeometry(.025,.009,.012),trim);
@@ -2288,7 +2289,18 @@ initMinimap(){
   const stop=e.spider?4.8:e.bossType===0?3.8:e.bossType===1?8.4:e.bossType===2?4.2:e.bossType===3?10.4:e.bossType===4?5.5:3.2,toward=delta.clone().setY(0);
   // Boss holds its attack distance instead of orbiting and reversing around the player.
   if(toward.lengthSq()>.0001&&dist>stop+.08){toward.normalize();this.moveEnemyToward(e,toward.multiplyScalar(Math.min(bossSpeed*dt,dist-stop)),e.spider?1.35:e.bossType===0?1.05:.95);}
-  rig.anim=(rig.anim||0)+dt*(dist>stop?5.2:2.2);const stride=Math.sin(rig.anim)*.32;if(rig.legL)rig.legL.rotation.x=stride;if(rig.legR)rig.legR.rotation.x=-stride;
+  rig.anim=(rig.anim||0)+dt*(dist>stop?5.2:2.2);
+  // The chest reactor breathes independently of the locomotion cycle; its
+  // inner machined ring counter-rotates while the crystal pulses in intensity.
+  const reactor=root.userData?.bossReactor;
+  if(reactor){
+   const pulse=.5+.5*Math.sin(phase*2.7+(e.bossType||0)*.63);
+   reactor.core.scale.setScalar(.94+pulse*.12);
+   reactor.inner.rotation.z=phase*(e.enraged?1.8:1.05);
+   reactor.bezel.rotation.z=-phase*.12;
+   reactor.trim.emissiveIntensity=reactor.baseIntensity+pulse*(e.enraged?.72:.34);
+  }
+  const stride=Math.sin(rig.anim)*.32;if(rig.legL)rig.legL.rotation.x=stride;if(rig.legR)rig.legR.rotation.x=-stride;
   if(rig.armL)rig.armL.rotation.x=THREE.MathUtils.damp(rig.armL.rotation.x,Math.sin(phase*1.6)*.08,4,dt);if(rig.armR){rig.armR.rotation.x=THREE.MathUtils.damp(rig.armR.rotation.x,Math.sin(phase*1.6+1)*.08,4,dt);rig.armR.rotation.z=THREE.MathUtils.damp(rig.armR.rotation.z,0,4,dt);}
   if(e.spider&&rig.legs)for(const leg of rig.legs){const a=leg.userData.phase||0;leg.rotation.z=Math.sin(phase*4+a)*.13;leg.rotation.x=Math.cos(phase*4+a)*.08;}
   if(e.bossType===1){const sweep=Math.sin(phase*2.4)*.12;if(rig.armL)rig.armL.rotation.z=THREE.MathUtils.damp(rig.armL.rotation.z,-.18+sweep,3,dt);if(rig.armR)rig.armR.rotation.z=THREE.MathUtils.damp(rig.armR.rotation.z,.18-sweep,3,dt);}
