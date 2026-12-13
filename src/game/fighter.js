@@ -621,6 +621,28 @@ function makeOtherBoss(scene,type){
   part(new THREE.ConeGeometry(type===1?.105:.16,type===1?.42:.62,8),trim,[side*.12,-1.18,-.05],[1,1,1],[0,0,Math.PI],g);
   part(new THREE.TorusGeometry(.2,.045,8,20),glow,[side*.12,-.7,-.25],[1,1,1],[Math.PI/2,0,0],g);
  }
+ // Articulated hands: palms, four separated fingers, thumb joints and fingertip armor.
+ // These small forms break the mitten silhouette visible on the earlier boss renders.
+ for(const [g,side] of [[armL,-1],[armR,1]]){
+  const palm=part(new THREE.SphereGeometry(type===1?.105:type===2?.16:.135,20,14),base,[side*.12,-1.48,-.035],[type===1?.82:1.08,.78,.62],null,g);
+  palm.castShadow=true;
+  const wrist=part(new THREE.TorusGeometry(type===1?.105:.15,.018,7,18),trim,[side*.12,-1.365,-.025],[1,1,.72],[Math.PI/2,0,0],g);
+  for(let finger=0;finger<4;finger++){
+   const spread=(finger-1.5)*(type===1?.052:.072),length=(type===1?.14:type===2?.2:.17)+(finger===1||finger===2?.025:0);
+   const digit=part(new THREE.CapsuleGeometry(type===1?.022:.032,length,4,8),base,[side*.12+spread,-1.61-length*.22,-.095],null,[0,0,(finger-1.5)*-.055],g);
+   const knuckle=part(new THREE.SphereGeometry(type===1?.027:.039,12,8),trim,[side*.12+spread,-1.535,-.105],[1,.8,.72],null,g);
+   if(type===2){const claw=part(new THREE.ConeGeometry(.025,.13,7),trim,[side*.12+spread,-1.77-length*.22,-.11],null,[Math.PI,0,(finger-1.5)*-.04],g);claw.castShadow=true;}
+   else part(new THREE.SphereGeometry(.018,10,8),type===1?glow:armorEdge,[side*.12+spread,-1.69-length*.22,-.112],[1,.55,.5],null,g);
+   digit.castShadow=true;knuckle.castShadow=true;
+  }
+  const thumb=part(new THREE.CapsuleGeometry(type===1?.026:.038,.13,4,8),base,[side*.12+side*.16,-1.53,-.045],null,[0,0,-side*.72],g);
+  part(new THREE.SphereGeometry(.042,12,8),trim,[side*.12+side*.14,-1.49,-.08],[1,.9,.8],null,g);
+  thumb.castShadow=true;
+  // A slim articulated elbow bearing reads as a real joint between upper arm and forearm.
+  const elbow=part(new THREE.SphereGeometry(type===1?.11:type===2?.18:.145,18,12),dark,[side*.12,-.88,.015],[1,.92,.9],null,g);
+  part(new THREE.TorusGeometry(type===1?.105:.15,.018,7,20),armorEdge,[side*.12,-.88,-.105],[1,1,.72],[Math.PI/2,0,0],g);
+  elbow.castShadow=true;
+ }
  if(type===1){
   // Paired crescent daggers are parented to the wrists, so they follow the queen's attacks.
   for(const [group,side] of [[armL,-1],[armR,1]]){
@@ -651,6 +673,14 @@ function makeOtherBoss(scene,type){
   part(new THREE.CapsuleGeometry(type===2?.2:type===1?.105:.14,type===1?.84:.62,4,8),base,[0,-.37,0],null,null,leg);
   part(new THREE.BoxGeometry(type===1?.28:.36,type===1?.18:.24,type===1?.46:.58),dark,[0,-.78,-.16],null,null,leg);
   part(new THREE.BoxGeometry(type===1?.3:.42,.1,type===1?.48:.62),trim,[0,-.9,-.12],null,null,leg);
+  // Rounded toe shell and layered sole soften the boot silhouette; the front
+  // toe sits forward of the shin instead of ending in a flat rectangular slab.
+  part(new THREE.SphereGeometry(.19,18,12),type===1?dark:base,[0,-.79,-.36],[type===1?.78:1.12,.52,1.45],null,leg);
+  part(new THREE.BoxGeometry(type===1?.2:.3,.045,type===1?.34:.43),armorEdge,[0,-.91,-.27],null,null,leg);
+  part(new THREE.TorusGeometry(.135,.018,6,18),dark,[0,-.73,-.28],[1,1,.72],[Math.PI/2,0,0],leg);
+  // Knee articulation and paired side hinges make the leg rig read as segmented armor.
+  part(new THREE.SphereGeometry(.16,16,12),dark,[0,-.56,-.105],[1,.82,.72],null,leg);
+  for(const sideX of [-1,1])part(new THREE.CylinderGeometry(.045,.045,.055,10),armorEdge,[sideX*(type===1?.13:.17),-.56,-.19],[1,1,1],[Math.PI/2,0,0],leg);
   if(type===5)part(new THREE.ConeGeometry(.14,.55,7),trim,[side*.18,-.45,.05],[1,1,1],[0,0,side*.5],leg);
   if(type===1){
    part(new THREE.ConeGeometry(.045,.24,8),dark,[0,-.91,.16],[1,1,1],[Math.PI,0,0],leg);
