@@ -959,9 +959,30 @@ function makeOtherBoss(scene,type){
    part(new THREE.CylinderGeometry(.072,.072,.055,16),dark,[0,0,-.65],null,null,barrel);
    part(new THREE.TorusGeometry(.16,.035,8,24),trim,[0,0,-.57],null,null,barrel);
    for(let i=0;i<4;i++)part(new THREE.BoxGeometry(.055,.07,.28),trim,[side*.0,(i-1.5)*.085,-.13],null,null,barrel);
-   const backpack=part(new THREE.BoxGeometry(.28,.8,.42),dark,[side*.53,1.55,.63],[1,1,1],[0,0,side*.08]);
-   part(new THREE.CylinderGeometry(.105,.14,.4,12),glow,[side*.53,1.88,.85],[1,1,1],[Math.PI/2,0,0]);
-   for(let j=0;j<3;j++)plate(.19,.085,.05,trim,[side*.53,1.32+j*.13,.41]);
+   // Armored turbine pod: recessed rotor, concentric retaining rings and layered heat fins.
+   const podX=side*.53;
+   part(new THREE.BoxGeometry(.38,.88,.48),dark,[podX,1.57,.64],[1,1,1],[0,0,side*.08]);
+   plate(.43,.7,.16,trim,[podX,1.58,.88],[0,0,side*.08]);
+   part(new THREE.TorusGeometry(.205,.035,10,32),armorEdge,[podX,1.86,.99],[1,1,.62]);
+   part(new THREE.TorusGeometry(.145,.018,8,28),glow,[podX,1.86,1.005],[1,1,.62]);
+   part(new THREE.CylinderGeometry(.105,.14,.13,16),dark,[podX,1.86,.98],[1,1,1],[Math.PI/2,0,0]);
+   part(new THREE.SphereGeometry(.07,14,10),glow,[podX,1.86,1.06],[1,1,.45]);
+   for(let blade=0;blade<6;blade++){
+    const a=blade*Math.PI/3;
+    const fin=part(new THREE.BoxGeometry(.035,.19,.035),trim,[podX+Math.cos(a)*.105,1.86+Math.sin(a)*.105,1.045],[1,1,1],[0,0,a+.35]);
+    fin.castShadow=false;
+   }
+   for(let j=0;j<5;j++){
+    const y=1.27+j*.14;
+    plate(.31,.065,.085,j%2?dark:trim,[podX,y,.78],[0,0,side*.08]);
+   }
+   const cable=new THREE.CatmullRomCurve3([
+    new THREE.Vector3(podX,2.02,.76),
+    new THREE.Vector3(side*.34,2.12,.62),
+    new THREE.Vector3(side*.18,2.0,.48)
+   ]);
+   part(new THREE.TubeGeometry(cable,16,.025,8,false),glow,[0,0,0]);
+   part(new THREE.BoxGeometry(.16,.12,.16),armorEdge,[podX,1.08,.62],[1,1,1],[0,0,side*.08]);
   }
   plate(1.06,.64,.18,trim,[0,1.58,-.82]);
   for(let i=0;i<5;i++)plate(.08,.36,.045,dark,[(i-2)*.18,1.58,-.925]);
