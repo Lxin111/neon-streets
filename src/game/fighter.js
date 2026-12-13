@@ -766,6 +766,25 @@ function makeOtherBoss(scene,type){
   part(new THREE.SphereGeometry(.19,18,12),type===1?dark:base,[0,-.79,-.36],[type===1?.78:1.12,.52,1.45],null,leg);
   part(new THREE.BoxGeometry(type===1?.2:.3,.045,type===1?.34:.43),armorEdge,[0,-.91,-.27],null,null,leg);
   part(new THREE.TorusGeometry(.135,.018,6,18),dark,[0,-.73,-.28],[1,1,.72],[Math.PI/2,0,0],leg);
+  // Layered thigh and shin guards add a readable front-to-back leg profile.
+  const thighW=type===1?.19:type===2?.29:type===4?.25:.27;
+  plate(thighW,.34,.105,type===2?base:trim,[0,-.27,-.205],[type===2?-.12:0,0,0]);
+  plate(thighW*.72,.23,.055,dark,[0,-.27,-.272],[0,0,0]);
+  const shinW=type===1?.17:type===2?.24:type===4?.2:.23;
+  plate(shinW,.38,.12,type===3?trim:base,[0,-.61,-.235],[.08,0,0]);
+  plate(shinW*.66,.25,.052,trim,[0,-.62,-.306],[.08,0,0]);
+  for(const sideX of [-1,1]){
+   const rail=part(new THREE.CapsuleGeometry(.025,.34,4,7),armorEdge,
+    [sideX*(shinW*.57),-.61,-.29],[1,1,1],[.06,0,sideX*.04],leg);
+   rail.castShadow=true;
+   for(let rivet=0;rivet<2;rivet++){
+    part(new THREE.SphereGeometry(.022,8,6),glow,
+     [sideX*(shinW*.42),-.48-rivet*.2,-.345],[1,1,.42],null,leg);
+   }
+  }
+  // A raised kneecap overlaps the joint while leaving a dark articulation gap.
+  plate(type===2?.34:type===1?.22:.29,.24,.095,trim,[0,-.55,-.245],[0,0,0]);
+  plate(type===2?.2:type===1?.12:.17,.12,.035,glow,[0,-.55,-.307],[0,0,0]);
   // Knee articulation and paired side hinges make the leg rig read as segmented armor.
   part(new THREE.SphereGeometry(.16,16,12),dark,[0,-.56,-.105],[1,.82,.72],null,leg);
   for(const sideX of [-1,1])part(new THREE.CylinderGeometry(.045,.045,.055,10),armorEdge,[sideX*(type===1?.13:.17),-.56,-.19],[1,1,1],[Math.PI/2,0,0],leg);
