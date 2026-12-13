@@ -410,10 +410,12 @@ try {
     root.position.copy(original); game.moveEnemyToward = originalMove;
     return speeds;
   });
-  if (bossSpeeds.length !== 6 || bossSpeeds.some(v => Math.abs(v - .39) > .015)) throw new Error('Boss movement is not 75% of the 5.2 player walk speed: ' + bossSpeeds.join(','));
+  // Balance change 482328b reduced the boss movement ratio from 75% to 52.5%.
+  const expectedBossStep = 5.2 * 0.525 * 0.1;
+  if (bossSpeeds.length !== 6 || bossSpeeds.some(v => !Number.isFinite(v) || Math.abs(v - expectedBossStep) > .015)) throw new Error('Boss movement is not 52.5% of the 5.2 player walk speed: ' + bossSpeeds.join(','));
   const stunnedBossKeepsAI = await page.evaluate(() => { const {game}=window.__NEON_STREETS_TEST__,enemy=game.enemies.find(e=>!e.dead),root=enemy.model.root,original=root.position.clone(),oldBossUpdate=game.updateBossEnemy;let calls=0;game.updateBossEnemy=()=>{calls++;};const boss={model:enemy.model,boss:true,bossType:0,hp:100,maxHp:100,attack:99,stun:.9,damageMultiplier:1,seed:17};game.updateEnemy(boss,.1);game.updateBossEnemy=oldBossUpdate;root.position.copy(original);return calls===1&&boss.stun>0; });
   if (!stunnedBossKeepsAI) throw new Error('Boss AI was incorrectly frozen by hit stun.');
-  console.log('PASS: visible daytime sun, 75% boss movement and no stun-induced boss idling');
+  console.log('PASS: visible daytime sun, 52.5% boss movement and no stun-induced boss idling');
   const hulkStomp = await page.evaluate(() => {
     const { game } = window.__NEON_STREETS_TEST__, enemy = game.enemies.find(e => !e.dead);
     const root = enemy.model.root, original = root.position.clone(), leg = enemy.model.legR, oldRotation = leg.rotation.x, oldMove = game.moveEnemyToward;
