@@ -649,7 +649,7 @@ function makeOtherBoss(scene,type){
   for(const side of [-1,1]){
    const rim=part(new THREE.TorusGeometry(.061,.012,8,24),opticRim,[side*.235,2.52,-.54],[1,.72,.42],[Math.PI/2,0,0]);
    const iris=part(new THREE.SphereGeometry(.034,16,12),opticGlow,[side*.235,2.52,-.548],[1,.72,.38]);
-   iris.userData.bossOpticGlow=true;optics.push(iris);rim.castShadow=false;
+   iris.userData.bossOpticGlow=true;iris.userData.baseX=iris.position.x;optics.push(iris);rim.castShadow=false;
   }
   part(new THREE.BoxGeometry(.38,.012,.012),opticRim,[0,2.445,-.526]);
  }else if(type===5){
@@ -2340,6 +2340,7 @@ initMinimap(){
   for(const optic of root.userData?.bossOptics||[]){
    if(optic.userData.bossOpticGlow&&optic.material?.emissive){
     optic.material.emissiveIntensity=1.05+pulse*(e.enraged?1.25:.55)+(e.weakpointOpen?.45:0);
+    if(e.bossType===3)optic.position.x=optic.userData.baseX+Math.sin(phase*3.4+optic.userData.baseX*5)*.018;
    }
   }
   const stride=Math.sin(rig.anim)*.32;if(rig.legL)rig.legL.rotation.x=stride;if(rig.legR)rig.legR.rotation.x=-stride;
