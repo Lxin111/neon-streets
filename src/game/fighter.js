@@ -108,6 +108,31 @@ function gearFabricBump(){
  gearFabricBumpCache=new THREE.CanvasTexture(canvas);gearFabricBumpCache.wrapS=gearFabricBumpCache.wrapT=THREE.RepeatWrapping;gearFabricBumpCache.repeat.set(3,3);gearFabricBumpCache.colorSpace=THREE.NoColorSpace;
  return gearFabricBumpCache;
 }
+let gearMetalSurfaceCache=null;
+function gearMetalSurface(){
+ if(gearMetalSurfaceCache)return gearMetalSurfaceCache;
+ const canvas=document.createElement('canvas');canvas.width=canvas.height=512;
+ const ctx=canvas.getContext('2d');ctx.fillStyle='#808080';ctx.fillRect(0,0,512,512);
+ let seed=90421;const rand=()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296;};
+ ctx.globalAlpha=.24;
+ for(let i=0;i<5200;i++){
+  const y=rand()*512,len=8+rand()*150,v=105+Math.floor(rand()*65);
+  ctx.strokeStyle='rgb('+v+','+v+','+v+')';ctx.lineWidth=.35+rand()*.9;
+  ctx.beginPath();ctx.moveTo(rand()*512,y);ctx.lineTo(rand()*512+len,y+(rand()-.5)*1.3);ctx.stroke();
+ }
+ ctx.globalAlpha=.12;
+ for(let i=0;i<420;i++){
+  const x=rand()*512,y=rand()*512,len=2+rand()*14,v=90+Math.floor(rand()*95);
+  ctx.strokeStyle='rgb('+v+','+v+','+v+')';ctx.lineWidth=.45+rand()*.65;
+  ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x+(rand()-.5)*len,y+(rand()-.5)*len*.12);ctx.stroke();
+ }
+ ctx.globalAlpha=1;
+ gearMetalSurfaceCache=new THREE.CanvasTexture(canvas);
+ gearMetalSurfaceCache.colorSpace=THREE.NoColorSpace;
+ gearMetalSurfaceCache.wrapS=gearMetalSurfaceCache.wrapT=THREE.RepeatWrapping;
+ gearMetalSurfaceCache.repeat.set(2,2);gearMetalSurfaceCache.anisotropy=8;
+ return gearMetalSurfaceCache;
+}
 function applyGangWardrobe(visual,look){
  visual.traverse(o=>{
   if(!o.isMesh)return;
@@ -1156,8 +1181,9 @@ export class FighterGame{
   const cloth=new THREE.MeshStandardMaterial({color:look.cloth,roughness:.94,metalness:.03,bumpMap:fabricBump,bumpScale:.014});
   const canvas=new THREE.MeshStandardMaterial({color:'#4b4a3f',roughness:.96,metalness:.02,bumpMap:fabricBump,bumpScale:.02});
   const leather=new THREE.MeshStandardMaterial({color:'#15171a',roughness:.78,metalness:.06,bumpMap:fabricBump,bumpScale:.007});
-  const metal=new THREE.MeshStandardMaterial({color:'#78848b',roughness:.3,metalness:.85});
-  const darkMetal=new THREE.MeshStandardMaterial({color:'#202830',roughness:.36,metalness:.72});
+  const metalGrain=gearMetalSurface();
+  const metal=new THREE.MeshStandardMaterial({color:'#78848b',roughness:.34,metalness:.88,bumpMap:metalGrain,bumpScale:.008,roughnessMap:metalGrain});
+  const darkMetal=new THREE.MeshStandardMaterial({color:'#202830',roughness:.4,metalness:.78,bumpMap:metalGrain,bumpScale:.011,roughnessMap:metalGrain});
   const accent=new THREE.MeshStandardMaterial({color:look.accent,emissive:look.accent,emissiveIntensity:.9,metalness:.45,roughness:.24});
   const add=(parent,geometry,material)=>{const m=new THREE.Mesh(geometry,material);m.castShadow=true;m.receiveShadow=true;m.userData.scannedGear=true;parent.add(m);return m;};
   const gear={};
