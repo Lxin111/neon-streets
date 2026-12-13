@@ -1270,6 +1270,25 @@ export class FighterGame{
     const x=(i-1)*.09,pouch=add(chest,new THREE.BoxGeometry(.078,.112,.045),canvas);pouch.position.set(x,-.155,-.186);
     const flap=add(chest,new THREE.BoxGeometry(.084,.03,.02),leather);flap.position.set(x,-.108,-.21);
     add(chest,new THREE.BoxGeometry(.02,.02,.014),metal).position.set(x,-.136,-.212);
+    // Tiny corner rivets and twin seam rails make each pouch read as sewn kit.
+    for(const side of [-1,1]){
+     const rivet=add(chest,new THREE.SphereGeometry(.006,8,6),metal);
+     rivet.position.set(x+side*.031,-.119,-.224);
+     const seam=add(chest,new THREE.CylinderGeometry(.0018,.0018,.072,5),leather);
+     seam.position.set(x+side*.033,-.163,-.211);
+    }
+   }
+   // Reinforced stitch lines run along both load-bearing shoulder straps.
+   for(const side of [-1,1]){
+    for(const offset of [-.014,.014]){
+     const seam=add(chest,new THREE.CylinderGeometry(.0017,.0017,.255,5),canvas);
+     seam.position.set(side*.105+offset,.045,-.207);
+     seam.rotation.z=-side*.09;
+    }
+    for(let i=0;i<3;i++){
+     const rivet=add(chest,new THREE.SphereGeometry(.007,8,6),metal);
+     rivet.position.set(side*.105,.13-i*.09,-.211);
+    }
    }
    if(look.rig==='vest'){
     const plate=add(chest,new THREE.BoxGeometry(.29,.27,.05),darkMetal);plate.position.set(0,.075,-.176);
