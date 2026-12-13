@@ -396,58 +396,38 @@ try {
 
 
   // Capture all six campaign bosses individually for actual in-engine art review.
-  const bossReview = await page.evaluate(() => {
-    const { game, world } = window.__NEON_STREETS_TEST__;
-    const player = game.player.root.position.clone();
-    const forward = new THREE.Vector3(-Math.sin(game.cameraYaw), 0, -Math.cos(game.cameraYaw));
-    const right = new THREE.Vector3(Math.cos(game.cameraYaw), 0, -Math.sin(game.cameraYaw));
-    const names = ['cyber-tyrant','ghost-queen','mutated-beast','mech-commander','abyss-demon','death-knight'];
-    const records = [];
-    const hidden = game.enemies.filter(e => !e.dead);
-    for (const enemy of hidden) enemy.model.root.visible = false;
-    for (let type = 0; type < 6; type++) {
+  const bossReview = [];
+  for (let type = 0; type < 6; type++) {
+    const review = await page.evaluate(type => {
+      const { game, world } = window.__NEON_STREETS_TEST__;
+      const player = game.player.root.position.clone();
+      const Vec3 = game.camera.position.constructor;
+      const forward = new Vec3(-Math.sin(game.cameraYaw), 0, -Math.cos(game.cameraYaw));
+      const right = new Vec3(Math.cos(game.cameraYaw), 0, -Math.sin(game.cameraYaw));
+      const hidden = game.enemies.filter(e => !e.dead);
+      for (const enemy of hidden) enemy.model.root.visible = false;
       game.spawnBossType(type);
       const boss = game.enemies[game.enemies.length - 1];
       boss.model.root.position.copy(player).addScaledVector(forward, 5.4).addScaledVector(right, 1.35);
       boss.model.root.position.y = 0;
       const toward = player.clone().sub(boss.model.root.position).setY(0).normalize();
       boss.model.root.rotation.y = Math.atan2(-toward.x, -toward.z);
-      boss.model.root.visible = true;
+      game.camera.position.set(player.x, player.y + 1.62, player.z);
+      game.camera.rotation.order = 'YXZ'; game.camera.rotation.y = game.cameraYaw; game.camera.rotation.x = game.cameraPitch;
       let meshes = 0, finite = true;
       boss.model.root.traverse(o => { if (o.isMesh) { meshes++; const p=o.geometry?.attributes?.position; if(!p||p.count<3||!Number.isFinite(p.getX(0))||!Number.isFinite(p.getY(0))||!Number.isFinite(p.getZ(0))) finite=false; } });
-      records.push({type,name:names[type],meshes,finite,visual:boss.model.bossVisual||boss.model.root.userData.bossVisual||null});
-      boss.model.root.userData.reviewName = names[type];
-      if (boss.model.bossLights) boss.model.bossLights.forEach(light => { light.intensity *= 1.35; });
-      if (world.composer) world.composer.render(); else world.renderer.render(game.scene,game.camera);
-      game.scene.remove(boss.model.root);
-      game.enemies.pop();
-      game.bossActive = false;
-    }
-    for (const enemy of hidden) enemy.model.root.visible = true;
-    return records;
-  });
-  for (const boss of bossReview) {
+      if (world.composer) world.composer.render(); else world.renderer.render(game.scene, game.camera);
+      return {type,meshes,finite};
+    }, type);
+    await page.waitForTimeout(120);
+    await page.screenshot({ path: 'artifacts/boss-' + ['cyber-tyrant','ghost-queen','mutated-beast','mech-commander','abyss-demon','death-knight'][type] + '.png', timeout: 120000 });
     await page.evaluate(() => {
-      const { game, world } = window.__NEON_STREETS_TEST__;
-      const player = game.player.root.position;
-      const forward = new THREE.Vector3(-Math.sin(game.cameraYaw),0,-Math.cos(game.cameraYaw));
-      const right = new THREE.Vector3(Math.cos(game.cameraYaw),0,-Math.sin(game.cameraYaw));
-      const names = ['cyber-tyrant','ghost-queen','mutated-beast','mech-commander','abyss-demon','death-knight'];
-      const type = names.indexOf(window.__BOSS_REVIEW_NAME__);
-      if (type < 0) return;
-      game.spawnBossType(type);
-      const entity = game.enemies[game.enemies.length-1];
-      entity.model.root.position.copy(player).addScaledVector(forward,5.4).addScaledVector(right,1.35);
-      entity.model.root.position.y=0;
-      const toward=player.clone().sub(entity.model.root.position).setY(0).normalize();
-      entity.model.root.rotation.y=Math.atan2(-toward.x,-toward.z);
-      game.camera.position.set(player.x,player.y+1.62,player.z);
-      game.camera.rotation.order='YXZ';game.camera.rotation.y=game.cameraYaw;game.camera.rotation.x=game.cameraPitch;
-      if(world.composer)world.composer.render();else world.renderer.render(game.scene,game.camera);
+      const { game } = window.__NEON_STREETS_TEST__;
+      const boss = game.enemies[game.enemies.length - 1];
+      if (boss?.boss) { game.scene.remove(boss.model.root); game.enemies.pop(); game.bossActive = false; }
+      for (const enemy of game.enemies) if (!enemy.dead) enemy.model.root.visible = true;
     });
-    await page.waitForTimeout(100);
-    await page.screenshot({ path: 'artifacts/boss-' + boss.name + '.png', timeout: 120000 });
-    await page.evaluate(() => { const {game}=window.__NEON_STREETS_TEST__;const boss=game.enemies[game.enemies.length-1];if(boss?.boss){game.scene.remove(boss.model.root);game.enemies.pop();game.bossActive=false;} });
+    bossReview.push(review);
   }
   if (bossReview.length !== 6 || bossReview.some(b => !b.finite || b.meshes < 30)) throw new Error('Six-boss model geometry validation failed: ' + JSON.stringify(bossReview));
   console.log('PASS: six distinct boss models have finite geometry and individual in-engine screenshots: ' + JSON.stringify(bossReview));
