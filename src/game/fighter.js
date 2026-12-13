@@ -709,6 +709,37 @@ function makeOtherBoss(scene,type){
   part(new THREE.ConeGeometry(type===1?.105:.16,type===1?.42:.62,8),trim,[side*.12,-1.18,-.05],[1,1,1],[0,0,Math.PI],g);
   part(new THREE.TorusGeometry(.2,.045,8,20),glow,[side*.12,-.7,-.25],[1,1,1],[Math.PI/2,0,0],g);
  }
+ // Anatomical arm layering: biceps shells, triceps panels and forearm bracers.
+ // Pieces are parented to the animated arm groups so they follow attack poses.
+ for(const [g,side] of [[armL,-1],[armR,1]]){
+  const upperWidth=type===2?.29:type===1?.17:.23;
+  const upperPlate=part(new THREE.SphereGeometry(1,20,14),type===2?dark:trim,
+   [side*.12,-.39,-.105],[upperWidth,.29,.105],null,g);
+  upperPlate.rotation.z=side*.12;
+  const bicepInset=part(new THREE.SphereGeometry(1,18,12),type===2?base:dark,
+   [side*.12,-.4,-.19],[upperWidth*.68,.19,.045],null,g);
+  bicepInset.rotation.z=side*.12;
+  // Twin armor rails follow the forearm taper and frame the central plate.
+  const forearmWidth=type===2?.205:type===1?.13:.17;
+  part(new THREE.CapsuleGeometry(.027,.39,4,8),armorEdge,
+   [side*.12-forearmWidth*.66,-.99,-.19],[1,1,1],[0,0,side*.04],g);
+  part(new THREE.CapsuleGeometry(.027,.39,4,8),armorEdge,
+   [side*.12+forearmWidth*.66,-.99,-.19],[1,1,1],[0,0,-side*.04],g);
+  const bracer=part(new THREE.SphereGeometry(1,20,14),type===3?trim:dark,
+   [side*.12,-1.01,-.13],[forearmWidth,.22,.075],[0,0,side*.06],g);
+  bracer.castShadow=true;
+  for(let rivet=0;rivet<3;rivet++){
+   const y=-.91-rivet*.09;
+   const stud=part(new THREE.SphereGeometry(.022,9,7),glow,
+    [side*.12+(rivet-1)*.07,y,-.208],[1,1,.48],null,g);
+   stud.castShadow=false;
+  }
+  // Wrist cuff and a second inset band define the transition into the palm.
+  part(new THREE.TorusGeometry(type===1?.105:.145,.026,7,20),trim,
+   [side*.12,-1.34,-.025],[1,1,.78],[Math.PI/2,0,0],g);
+  part(new THREE.TorusGeometry(type===1?.09:.125,.012,6,18),glow,
+   [side*.12,-1.39,-.025],[1,1,.78],[Math.PI/2,0,0],g);
+ }
  // Articulated hands: palms, four separated fingers, thumb joints and fingertip armor.
  // These small forms break the mitten silhouette visible on the earlier boss renders.
  for(const [g,side] of [[armL,-1],[armR,1]]){
