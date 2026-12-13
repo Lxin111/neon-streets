@@ -656,20 +656,16 @@ function makeOtherBoss(scene,type){
  for(let i=0;i<4;i++){const y=1.15+i*.27;plate(type===3? .16:.12,.2,.58,i%2?dark:trim,[((i%2)?1:-1)*.28,y,.52],[0,0,(i%2)?.22:-.22]);}
  for(const side of [-1,1]){plate(.07,.54,.08,glow,[side*.48,1.55,-.79]);for(let i=0;i<4;i++)part(new THREE.SphereGeometry(.035,8,6),trim,[side*.57,1.2+i*.23,-.42]);}
  if(type===5){
-  // Back-mounted scabbard plus a second greatsword locked into the right gauntlet.
-  const sword=new THREE.Group();sword.position.set(.55,1.45,.48);sword.rotation.z=-.18;root.add(sword);
-  const swordShape=new THREE.Shape();swordShape.moveTo(-.08,-.72);swordShape.lineTo(.08,-.72);swordShape.lineTo(.22,.72);swordShape.lineTo(0,1.24);swordShape.lineTo(-.22,.72);swordShape.closePath();
-  const swordBlade=new THREE.ExtrudeGeometry(swordShape,{depth:.1,bevelEnabled:true,bevelSegments:3,bevelSize:.035,bevelThickness:.025,steps:1});swordBlade.translate(0,0,-.05);
-  part(swordBlade,trim,[0,.15,0],null,null,sword);
-  part(new THREE.BoxGeometry(.64,.12,.18),dark,[0,-.55,0],null,null,sword);
-  for(let i=0;i<5;i++)part(new THREE.SphereGeometry(.035,8,6),glow,[0,-.42+i*.34,-.075],null,null,sword);
-  part(new THREE.ConeGeometry(.12,.5,4),glow,[0,1.28,0],[1,1,1],[Math.PI,0,0],sword);
-  const heldSword=new THREE.Group();heldSword.position.set(.08,-1.12,-.14);heldSword.rotation.z=-.12;armR.add(heldSword);
-  part(new THREE.BoxGeometry(.16,1.45,.08),trim,[0,.62,0],null,null,heldSword);
-  part(new THREE.ConeGeometry(.12,.38,4),glow,[0,1.53,0],[1,1,1],[Math.PI,0,0],heldSword);
-  part(new THREE.BoxGeometry(.58,.12,.18),dark,[0,-.1,0],null,null,heldSword);
-  part(new THREE.CylinderGeometry(.052,.06,.34,10),dark,[0,-.32,0],null,null,heldSword);
-  for(let i=0;i<4;i++)part(new THREE.TorusGeometry(.058,.012,6,14),trim,[0,-.2-i*.07,0],[1,1,1],[Math.PI/2,0,0],heldSword);
+  // One oversized, bevelled greatsword held in the right gauntlet.
+  const heldSword=new THREE.Group();heldSword.position.set(.08,-1.05,-.2);heldSword.rotation.z=-.14;armR.add(heldSword);
+  const swordShape=new THREE.Shape();swordShape.moveTo(-.14,.06);swordShape.lineTo(.14,.06);swordShape.lineTo(.19,1.28);swordShape.lineTo(0,1.98);swordShape.lineTo(-.19,1.28);swordShape.closePath();
+  const swordBlade=new THREE.ExtrudeGeometry(swordShape,{depth:.12,bevelEnabled:true,bevelSegments:4,bevelSize:.04,bevelThickness:.025,steps:1});swordBlade.translate(0,0,-.06);
+  part(swordBlade,trim,[0,0,0],null,null,heldSword);
+  for(const side of [-1,1])part(new THREE.BoxGeometry(.025,1.3,.018),glow,[side*.13,.72,-.073],null,null,heldSword);
+  part(new THREE.BoxGeometry(.76,.14,.22),dark,[0,.04,0],null,null,heldSword);
+  part(new THREE.CylinderGeometry(.075,.085,.5,12),dark,[0,-.24,0],null,null,heldSword);
+  for(let i=0;i<5;i++)part(new THREE.TorusGeometry(.082,.014,7,16),trim,[0,-.11-i*.075,0],[1,1,1],[Math.PI/2,0,0],heldSword);
+  part(new THREE.ConeGeometry(.13,.32,5),glow,[0,2.08,0],[1,1,1],[Math.PI,0,0],heldSword);
  }
  if(type===4){
   // Floating ember motes and a segmented halo.
