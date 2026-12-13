@@ -1736,6 +1736,17 @@ export class FighterGame{
    if(geometry.morphAttributes==null)geometry.morphAttributes={};
    return new THREE.Mesh(geometry,material);
   };
+  const bevelPlate=(points,depth,material,position,rotation=[0,0,0])=>{
+   const shape=new THREE.Shape();shape.moveTo(points[0][0],points[0][1]);
+   for(let i=1;i<points.length;i++)shape.lineTo(points[i][0],points[i][1]);
+   shape.closePath();
+   const bevel=Math.min(.028,depth*.22);
+   const geometry=new THREE.ExtrudeGeometry(shape,{depth,steps:1,bevelEnabled:true,bevelSegments:3,bevelSize:bevel,bevelThickness:bevel,curveSegments:2});
+   geometry.translate(0,0,-depth*.5);geometry.computeVertexNormals();
+   const mesh=bossMesh(geometry,material);
+   mesh.position.set(...position);mesh.rotation.set(...rotation);mesh.castShadow=true;mesh.receiveShadow=true;root.add(mesh);
+   return mesh;
+  };
   const metalGrain=gearMetalSurface();
   // Six distinct alloy palettes keep each boss readable under the same city lighting.
   const palette=[
