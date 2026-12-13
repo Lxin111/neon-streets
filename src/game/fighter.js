@@ -1075,6 +1075,43 @@ function makeOtherBoss(scene,type){
   // Knee articulation and paired side hinges make the leg rig read as segmented armor.
   part(new THREE.SphereGeometry(.16,16,12),dark,[0,-.56,-.105],[1,.82,.72],null,leg);
   for(const sideX of [-1,1])part(new THREE.CylinderGeometry(.045,.045,.055,10),armorEdge,[sideX*(type===1?.13:.17),-.56,-.19],[1,1,1],[Math.PI/2,0,0],leg);
+  // Precision knee actuator pack: recessed bearing, twin hydraulic struts,
+  // machined collars and a floating outer hinge cap add readable depth.
+  const kneeX=type===1?.13:.17;
+  for(const sideX of [-1,1]){
+   const hinge=part(new THREE.CylinderGeometry(.064,.064,.038,16),dark,
+    [sideX*kneeX,-.56,-.205],[1,1,1],[Math.PI/2,0,0],leg);
+   hinge.castShadow=false;
+   part(new THREE.TorusGeometry(.052,.009,6,18),armorEdge,
+    [sideX*kneeX,-.56,-.231],[1,1,.55],[Math.PI/2,0,0],leg);
+   const strut=new THREE.CylinderGeometry(.018,.026,.29,10,1);
+   const piston=part(strut,dark,[sideX*(kneeX*.72),-.405,.015],
+    [1,1,1],[0,0,sideX*.12],leg);
+   piston.castShadow=true;
+   part(new THREE.CylinderGeometry(.012,.012,.19,8),type===3?glow:trim,
+    [sideX*(kneeX*.72),-.405,.015],[1,1,1],[0,0,sideX*.12],leg);
+   for(const y of [-.29,-.52]){
+    part(new THREE.SphereGeometry(.034,10,8),trim,
+     [sideX*(kneeX*.72),y,.015],[1,1,.8],null,leg);
+   }
+  }
+  // Calf-side vent stacks and a recessed ankle bearing transition into the boot.
+  for(const sideX of [-1,1]){
+   plate(.075,.2,.045,dark,[sideX*(shinW*.72),-.69,-.12],[.08,0,sideX*.08]);
+   for(let vent=0;vent<3;vent++){
+    part(new THREE.BoxGeometry(.038,.018,.018),type===3?glow:armorEdge,
+     [sideX*(shinW*.72),-.63-vent*.055,-.151],null,null,leg).castShadow=false;
+   }
+  }
+  part(new THREE.TorusGeometry(type===1?.13:.17,.018,7,24),dark,
+   [0,-.73,-.055],[1,1,.78],[Math.PI/2,0,0],leg);
+  part(new THREE.TorusGeometry(type===1?.115:.15,.009,6,22),armorEdge,
+   [0,-.73,-.071],[1,1,.78],[Math.PI/2,0,0],leg);
+  // Toe cap has a raised central ridge and paired inset traction panels.
+  plate(type===1?.14:.22,.055,.16,trim,[0,-.705,-.56],[.06,0,0]);
+  for(const sideX of [-1,1]){
+   plate(.07,.035,.13,dark,[sideX*(type===1?.075:.12),-.72,-.535],[0,0,sideX*.08]);
+  }
   if(type===5)part(new THREE.ConeGeometry(.14,.55,7),trim,[side*.18,-.45,.05],[1,1,1],[0,0,side*.5],leg);
   if(type===1){
    part(new THREE.ConeGeometry(.045,.24,8),dark,[0,-.91,.16],[1,1,1],[Math.PI,0,0],leg);
