@@ -1815,12 +1815,12 @@ export class FighterGame{
    const halo=bossMesh(new THREE.TorusGeometry(.36,.035,8,36,Math.PI*1.55),rearGlow);
    halo.position.set(0,1.63,.52);root.add(halo);
    for(const side of [-1,1]){
-    const conduit=bossMesh(new THREE.CatmullRomCurve3([
+    const conduit=new THREE.CatmullRomCurve3([
      new THREE.Vector3(side*.12,1.22,.49),
      new THREE.Vector3(side*.32,1.42,.56),
      new THREE.Vector3(side*.27,1.78,.52)
-    ]),rearDark);
-    const tube=bossMesh(new THREE.TubeGeometry(conduit,18,.035,8,false),rearGlow);
+    ]);
+     const tube=bossMesh(new THREE.TubeGeometry(conduit,18,.035,8,false),rearGlow);
     root.add(tube);
     const shard=bossMesh(new THREE.ConeGeometry(.09,.34,7),armor);
     shard.position.set(side*.38,1.82,.48);shard.rotation.z=side*.5;root.add(shard);
