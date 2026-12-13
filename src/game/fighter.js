@@ -996,6 +996,34 @@ function makeOtherBoss(scene,type){
   const elbow=part(new THREE.SphereGeometry(type===1?.11:type===2?.18:.145,18,12),dark,[side*.12,-.88,.015],[1,.92,.9],null,g);
   part(new THREE.TorusGeometry(type===1?.105:.15,.018,7,20),armorEdge,[side*.12,-.88,-.105],[1,1,.72],[Math.PI/2,0,0],g);
   elbow.castShadow=true;
+  // Shoulder-to-elbow armor bridge: overlapping plates follow the arm volume,
+  // with inset grooves and paired fasteners rather than flat floating slabs.
+  const upperGuardW=type===1?.19:type===2?.31:type===4?.27:.25;
+  const upperGuard=part(new THREE.SphereGeometry(1,22,16),type===2?trim:base,
+   [side*.12,-.36,-.205],[upperGuardW,.31,.09],[0,0,side*.1],g);
+  upperGuard.castShadow=true;
+  part(new THREE.SphereGeometry(1,18,12),dark,
+   [side*.12,-.36,-.279],[upperGuardW*.72,.22,.025],[0,0,side*.1],g);
+  for(let seam=0;seam<3;seam++){
+   const sy=-.22-seam*.13;
+   part(new THREE.CapsuleGeometry(.012,upperGuardW*1.12,3,7),armorEdge,
+    [side*.12,sy,-.292],[1,1,1],[0,0,side*.08],g).castShadow=false;
+  }
+  // Elbow outer cap and radial bearing marks remain visible in close-up views.
+  part(new THREE.SphereGeometry(.105,18,12),type===3?trim:dark,
+   [side*.12,-.88,-.132],[1.12,.92,.48],null,g);
+  for(let bolt=0;bolt<4;bolt++){
+   const a=bolt*Math.PI/2;
+   const stud=part(new THREE.SphereGeometry(.018,8,6),glow,
+    [side*.12+Math.cos(a)*.082,-.88+Math.sin(a)*.075,-.181],[1,1,.5],null,g);
+   stud.castShadow=false;
+  }
+  // Forearm side rails taper into the wrist cuff and expose a narrow dark seam.
+  for(const railSide of [-1,1]){
+   part(new THREE.CapsuleGeometry(.022,.34,4,8),type===2?trim:armorEdge,
+    [side*.12+railSide*(type===1?.115:.16),-1.02,-.225],
+    [1,1,1],[0,0,railSide*.035],g);
+  }
  }
  if(type===1){
   // Paired crescent daggers are parented to the wrists, so they follow the queen's attacks.
