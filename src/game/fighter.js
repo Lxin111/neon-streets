@@ -553,9 +553,34 @@ function makeOtherBoss(scene,type){
   for(let i=0;i<5;i++){const x=(i-2)*.22;part(new THREE.ConeGeometry(.12,.48,7),trim,[x,2.12,.62],[1,1,1],[.32,0,x*.24]);}
   for(const side of [-1,1])for(let i=0;i<3;i++)part(new THREE.ConeGeometry(.065,.4,7),trim,[side*(.55+i*.09),.56-i*.02,-.34],[1,1,1],[Math.PI/2,0,-side*.18]);
  }else if(type===3){
-  // Command visor, antennae and stacked armored collar.
-  plate(1.04,.2,.62,dark,[0,2.73,-.04]);plate(.78,.14,.16,glow,[0,2.55,-.48]);
-  for(const side of [-1,1]){part(new THREE.CylinderGeometry(.035,.055,.68,8),trim,[side*.48,3.08,.02]);part(new THREE.SphereGeometry(.09,12,8),glow,[side*.48,3.42,.02]);}
+  // Mech Commander helmet: layered command cowl and recessed panoramic visor.
+  plate(1.04,.2,.62,dark,[0,2.73,-.04]);
+  plate(.92,.17,.22,trim,[0,2.83,-.31],[.04,0,0]);
+  plate(.78,.14,.16,glow,[0,2.55,-.48]);
+  plate(.66,.105,.045,eyeSocket,[0,2.53,-.515]);
+  plate(.48,.035,.018,eyes,[0,2.56,-.544]);
+  plate(.2,.27,.16,armorEdge,[0,2.34,-.49],[.12,0,0]);
+  for(const side of [-1,1]){
+   plate(.28,.34,.17,trim,[side*.43,2.43,-.34],[0,0,-side*.22]);
+   plate(.22,.25,.09,dark,[side*.49,2.31,-.43],[0,0,-side*.28]);
+   plate(.16,.1,.045,glow,[side*.47,2.47,-.49],[0,0,-side*.2]);
+   const ear=bossMesh(new THREE.CylinderGeometry(.105,.13,.11,12),dark);
+   ear.rotation.x=Math.PI/2;ear.position.set(side*.58,2.57,-.24);root.add(ear);
+   const earCap=bossMesh(new THREE.CylinderGeometry(.065,.065,.12,12),trim);
+   earCap.rotation.x=Math.PI/2;earCap.position.set(side*.58,2.57,-.305);root.add(earCap);
+   const antenna=bossMesh(new THREE.CylinderGeometry(.018,.028,.46,8),trim);
+   antenna.position.set(side*.48,3.08,.02);root.add(antenna);
+   const antennaTip=bossMesh(new THREE.SphereGeometry(.065,12,8),glow);
+   antennaTip.position.set(side*.48,3.32,.02);root.add(antennaTip);
+   plate(.22,.17,.12,armorEdge,[side*.27,2.22,-.35],[0,0,side*.16]);
+  }
+  plate(.38,.12,.11,dark,[0,2.18,-.39]);
+  for(let i=0;i<4;i++){
+   const vent=bossMesh(new THREE.BoxGeometry(.13,.018,.018),trim);
+   vent.position.set((i-1.5)*.075,2.22,-.463);root.add(vent);
+  }
+  plate(.32,.36,.24,armorEdge,[0,2.98,-.015],[.12,0,0]);
+  plate(.72,.1,.12,trim,[0,2.68,-.39]);
   for(let i=0;i<3;i++)plate(1.48-i*.12,.12,.7,trim,[0,2.13+i*.13,.02],[0,0,0]);
  }else if(type===4){
   for(const side of [-1,1]){part(new THREE.ConeGeometry(.22,1.2,8),trim,[side*.34,3.1,.05],[1,1,1],[0,0,-side*.46]);part(new THREE.ConeGeometry(.12,.7,8),dark,[side*.7,1.9,.02],[1,1,1],[0,0,side*.5]);}
