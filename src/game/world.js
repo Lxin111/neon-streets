@@ -37,7 +37,7 @@ function weatheredPbrDiffuse(sourceTexture, kind) {
     for (let i = 0; i < 26; i++) {
       const x = rand() * width, y = rand() * height, rx = width * (.012 + rand() * .035), ry = height * (.006 + rand() * .018);
       const stain = ctx.createRadialGradient(x, y, 1, x, y, Math.max(rx, ry));
-      stain.addColorStop(0, 'rgba(48,54,58,.5)'); stain.addColorStop(1, 'rgba(130,138,138,1)');
+      stain.addColorStop(0, 'rgba(90,98,102,.28)'); stain.addColorStop(1, 'rgba(170,176,178,1)');
       ctx.fillStyle = stain; ctx.beginPath(); ctx.ellipse(x, y, rx, ry, rand() * Math.PI, 0, Math.PI * 2); ctx.fill();
     }
     ctx.globalCompositeOperation = 'source-over';
@@ -49,13 +49,13 @@ function weatheredPbrDiffuse(sourceTexture, kind) {
   } else if (kind === 'concrete' || kind === 'brick') {
     ctx.globalCompositeOperation = 'multiply';
     const grime = ctx.createLinearGradient(0, 0, 0, height);
-    grime.addColorStop(0, 'rgba(82,91,98,.84)'); grime.addColorStop(.08, 'rgba(180,184,184,.98)');
-    grime.addColorStop(.65, 'rgba(235,235,230,1)'); grime.addColorStop(1, 'rgba(150,158,160,.9)');
+    grime.addColorStop(0, 'rgba(112,122,128,.2)'); grime.addColorStop(.08, 'rgba(190,194,194,.98)');
+    grime.addColorStop(.65, 'rgba(245,245,242,1)'); grime.addColorStop(1, 'rgba(190,198,200,.98)');
     ctx.fillStyle = grime; ctx.fillRect(0, 0, width, height);
     for (let i = 0; i < 58; i++) {
       const x = rand() * width, y = rand() * height, streakW = 2 + rand() * Math.max(3, width * .008), streakH = height * (.035 + rand() * .22);
       const streak = ctx.createLinearGradient(x, y, x + streakW, y + streakH);
-      streak.addColorStop(0, 'rgba(52,61,67,.22)'); streak.addColorStop(1, 'rgba(52,61,67,0)');
+      streak.addColorStop(0, 'rgba(52,61,67,.12)'); streak.addColorStop(1, 'rgba(52,61,67,0)');
       ctx.fillStyle = streak; ctx.fillRect(x, y, streakW, streakH);
     }
     ctx.globalCompositeOperation = 'source-over';
@@ -404,7 +404,7 @@ function addWetGlow(group, x, z, color, dirX, dirZ) {
   group.add(holder);
 }
 function makeBuilding(group,x,z,w,d,h,color,seed){
-  const wall=detailedSurface(color,seed%3===0?'brick':'concrete',seed,.86,.08),dark=detailedSurface('#101a25','metal',seed+31,.42,.72),trim=detailedSurface('#34485a','metal',seed+32,.34,.8);
+  const wall=detailedSurface(color,seed%3===0?'brick':'concrete',seed,.78+(seed%4)*.025,.055),dark=detailedSurface('#101a25','metal',seed+31,.42,.72),trim=detailedSurface('#34485a','metal',seed+32,.34,.8);
   const neonColors=['#12dfff','#ff3f9b','#a66bff','#ffb84d'],neon=neonColors[seed%neonColors.length];
   box(w,h,d,wall,x,h/2,z,group);box(w+.24,.22,d+.24,trim,x,h,z,group);box(w+.12,.12,d+.12,dark,x,.18,z,group);
   const floors=Math.max(2,Math.floor(h/2.45));
