@@ -552,7 +552,7 @@ function makeOtherBoss(scene,type){
  const mouthBase=plate(type===2?.34:.28,.075,.045,dark,[0,2.205,-.49]);
  for(let i=0;i<4;i++){
   const x=(i-1.5)*(type===2?.068:.055);
-  const tooth=part(new THREE.BoxGeometry(.018,.035,.012),type===2?trim:(type===5?glow:edge),[x,2.205,-.522]);
+  const tooth=part(new THREE.BoxGeometry(.018,.035,.012),type===2?trim:(type===5?glow:trim),[x,2.205,-.522]);
   tooth.castShadow=false;
  }
  // A subtle lower-jaw rim gives the face a readable transition into the neck.
