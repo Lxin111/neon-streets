@@ -394,7 +394,7 @@ function makeHulkBoss(scene){
 function makeOtherBoss(scene,type){
  const root=new THREE.Group();scene.add(root);
  const palettes={
-  1:{base:'#171c31',trim:'#a98cff',glow:'#65e7ff',dark:'#080d19'}, // Ghost Queen
+  1:{base:'#22212a',trim:'#9e4654',glow:'#ef3853',dark:'#08090e'}, // Ghost Queen
   2:{base:'#71865a',trim:'#c8d994',glow:'#dfff72',dark:'#283820'}, // Mutant Beast
   3:{base:'#25313c',trim:'#a6bac9',glow:'#ff9a3d',dark:'#101a24'}, // Mech Commander
   4:{base:'#26152f',trim:'#c15bff',glow:'#ff3c76',dark:'#100b1c'}, // Abyss Demon
@@ -415,6 +415,11 @@ function makeOtherBoss(scene,type){
   const geo=new THREE.ExtrudeGeometry(shape,{depth:d,steps:1,bevelEnabled:true,bevelSegments:2,bevelSize:bevel,bevelThickness:Math.min(d*.2,.025),curveSegments:2});
   geo.translate(0,0,-d/2);
   return part(geo,material,pos,null,rot);
+ };
+ const capePanel=(points,material,pos,rot,parent=root)=>{
+  const shape=new THREE.Shape();shape.moveTo(points[0][0],points[0][1]);for(let i=1;i<points.length;i++)shape.lineTo(points[i][0],points[i][1]);shape.closePath();
+  const geo=new THREE.ExtrudeGeometry(shape,{depth:.035,bevelEnabled:true,bevelSegments:2,bevelSize:.012,bevelThickness:.01,steps:1});geo.translate(0,0,-.0175);
+  const m=part(geo,material,pos,null,rot,parent);m.material.side=THREE.DoubleSide;return m;
  };
  const body=orb(type===2?.86:.82,base,[0,1.43,0],type===2?[1.04,.96,.9]:type===1?[.78,1.28,.68]:[1,1.08,.78]);
  const chest=plate(type===1?.86:type===2?1.42:type===3?1.5:type===4?1.12:1.28,.72,.26,trim,[0,1.68,-.66],[.04,0,0]);
@@ -471,7 +476,7 @@ function makeOtherBoss(scene,type){
  // Distinct facial construction keeps every boss readable at combat distance.
  const eyeSocket=mat('#090d14',.42,.38);
  const eyeMats={
-  1:new THREE.MeshStandardMaterial({color:'#aef7ff',emissive:'#45dfff',emissiveIntensity:1.7,metalness:.28,roughness:.18}),
+  1:new THREE.MeshStandardMaterial({color:'#ffd5db',emissive:'#ff264c',emissiveIntensity:1.7,metalness:.28,roughness:.18}),
   2:new THREE.MeshStandardMaterial({color:'#dfff9d',emissive:'#a4ff30',emissiveIntensity:1.5,metalness:.1,roughness:.3}),
   3:new THREE.MeshStandardMaterial({color:'#ffca7a',emissive:'#ff8731',emissiveIntensity:1.65,metalness:.45,roughness:.2}),
   4:new THREE.MeshStandardMaterial({color:'#ffb0c9',emissive:'#ff1d64',emissiveIntensity:2,metalness:.25,roughness:.18}),
@@ -522,6 +527,80 @@ function makeOtherBoss(scene,type){
    for(let i=0;i<3;i++)part(new THREE.CylinderGeometry(.014,.014,.07,8),dark,[side*(.13+i*.055),2.27,-.49],[1,1,1],[Math.PI/2,0,0]);
   }
   plate(.12,.19,.09,trim,[0,2.29,-.48]);
+ }
+ // Long silhouette pieces from the concept sheet: cloth, crystal, and armor extensions.
+ if(type===1){
+  // Black-red split mantle with torn pointed ends.
+  const clothPoints=[[-.26,.18],[.02,.24],[.19,-.34],[.24,-1.18],[.07,-1.04],[-.07,-.78],[-.22,-1.22],[-.25,-.48]];
+  for(const side of [-1,1]){
+   capePanel(clothPoints.map(([x,y])=>[x*side,y]),dark,[side*.31,1.62,.53],[0,side*.12,side*.1]);
+   capePanel([[-.055,.08],[.055,.08],[.11,-.56],[.04,-.96],[-.04,-.72]].map(([x,y])=>[x*side,y]),trim,[side*.31,1.62,.50],[0,side*.12,side*.1]);
+   const hairCurve=new THREE.CatmullRomCurve3([new THREE.Vector3(side*.15,2.72,-.02),new THREE.Vector3(side*.27,2.54,.22),new THREE.Vector3(side*.35,2.22,.34),new THREE.Vector3(side*.48,1.94,.4)]);
+   part(new THREE.TubeGeometry(hairCurve,28,.075,10,false),dark,[0,0,0],null,null,root);
+  }
+  capePanel([[-.16,.2],[.16,.2],[.22,-.55],[.06,-1.28],[-.02,-1.02],[-.18,-1.36]],dark,[0,1.32,.62],[0,0,0]);
+  const redEdge=new THREE.CatmullRomCurve3([new THREE.Vector3(-.42,1.55,.52),new THREE.Vector3(-.36,1.05,.58),new THREE.Vector3(-.25,.55,.6),new THREE.Vector3(-.22,.35,.61)]);
+  part(new THREE.TubeGeometry(redEdge,22,.012,6,false),glow,[0,0,0],null,null,root);
+ }
+ if(type===2){
+  // Layered dark carapace and branching hot-red fissures across the shoulders.
+  const shell=part(new THREE.DodecahedronGeometry(.58,1),dark,[0,1.74,.61],[1.55,.92,.7]);
+  shell.rotation.x=-.16;shell.rotation.z=.04;
+  const crackMat=new THREE.MeshStandardMaterial({color:'#ff5269',emissive:'#e21b3b',emissiveIntensity:1.85,roughness:.3});
+  const crackPaths=[
+   [[-.82,1.85,-.23],[-.55,1.72,-.42],[-.36,1.49,-.51],[-.12,1.37,-.5]],
+   [[.82,1.85,-.23],[.55,1.72,-.42],[.36,1.49,-.51],[.12,1.37,-.5]],
+   [[-.44,2.1,-.25],[-.2,1.92,-.48],[0,1.81,-.53],[.24,1.62,-.51]],
+   [[.48,2.06,-.24],[.26,1.9,-.48],[.06,1.71,-.53],[-.14,1.57,-.51]]
+  ];
+  for(const path of crackPaths){const curve=new THREE.CatmullRomCurve3(path.map(([x,y,z])=>new THREE.Vector3(x,y,z)));part(new THREE.TubeGeometry(curve,24,.017,6,false),crackMat,[0,0,0]);}
+  for(const side of [-1,1]){
+   part(new THREE.ConeGeometry(.22,.72,7),dark,[side*.94,1.82,.48],[1,1,1],[0,0,-side*.42]);
+   part(new THREE.ConeGeometry(.12,.42,7),trim,[side*1.05,1.75,.3],[1,1,1],[0,0,-side*.5]);
+  }
+ }
+ if(type===3){
+  // Twin shoulder cannons with open muzzles, segmented heat collars and a power backpack.
+  for(const side of [-1,1]){
+   const barrel=new THREE.Group();barrel.position.set(side*.96,2.34,-.32);barrel.rotation.x=Math.PI/2;root.add(barrel);
+   part(new THREE.CylinderGeometry(.145,.18,.86,16),dark,[0,0,-.18],null,null,barrel);
+   part(new THREE.CylinderGeometry(.105,.105,.05,16),glow,[0,0,-.62],null,null,barrel);
+   part(new THREE.CylinderGeometry(.072,.072,.055,16),dark,[0,0,-.65],null,null,barrel);
+   part(new THREE.TorusGeometry(.16,.035,8,24),trim,[0,0,-.57],null,null,barrel);
+   for(let i=0;i<4;i++)part(new THREE.BoxGeometry(.055,.07,.28),trim,[side*.0,(i-1.5)*.085,-.13],null,null,barrel);
+   const backpack=part(new THREE.BoxGeometry(.28,.8,.42),dark,[side*.53,1.55,.63],[1,1,1],[0,0,side*.08]);
+   part(new THREE.CylinderGeometry(.105,.14,.4,12),glow,[side*.53,1.88,.85],[1,1,1],[Math.PI/2,0,0]);
+   for(let j=0;j<3;j++)plate(.19,.085,.05,trim,[side*.53,1.32+j*.13,.41]);
+  }
+  plate(1.06,.64,.18,trim,[0,1.58,-.82]);
+  for(let i=0;i<5;i++)plate(.08,.36,.045,dark,[(i-2)*.18,1.58,-.925]);
+ }
+ if(type===4){
+  // Shattered violet crystal wings fan out behind the robe, echoing the source silhouette.
+  const crystal=new THREE.MeshStandardMaterial({color:'#8446df',emissive:'#581bb7',emissiveIntensity:1.1,metalness:.55,roughness:.18,transparent:true,opacity:.9});
+  const crystalEdge=new THREE.MeshStandardMaterial({color:'#d28aff',emissive:'#9a38ff',emissiveIntensity:1.8,metalness:.5,roughness:.16});
+  for(const side of [-1,1])for(let i=0;i<4;i++){
+   const wing=new THREE.Group();wing.position.set(side*(.38+i*.14),1.68,.48+i*.035);wing.rotation.z=-side*(.34+i*.16);wing.rotation.x=side*.12;root.add(wing);
+   const length=1.15-i*.14,width=.32-i*.035;
+   const points=[[-width*.5,-.08],[width*.42,-.12],[width*.2,length*.58],[0,length],[-width*.26,length*.62]];
+   capePanel(points,crystal,[0,0,0],[0,0,0],wing);
+   const vein=new THREE.CatmullRomCurve3([new THREE.Vector3(0,-.04,.03),new THREE.Vector3(0,length*.35,.035),new THREE.Vector3(0,length*.72,.035),new THREE.Vector3(0,length,.035)]);
+   part(new THREE.TubeGeometry(vein,20,.018,6,false),crystalEdge,[0,0,0],null,null,wing);
+  }
+  capePanel([[-.35,.24],[.35,.24],[.25,-.75],[0,-1.44],[-.24,-.88]],dark,[0,1.16,.57],[0,0,0]);
+ }
+ if(type===5){
+  // Broad layered pauldrons, black tattered tabard and heavy angular greaves.
+  for(const side of [-1,1]){
+   plate(.82,.36,.2,trim,[side*.87,2.04,-.08],[0,0,-side*.12]);
+   plate(.68,.26,.16,dark,[side*.87,1.91,-.16],[0,0,-side*.12]);
+   for(let i=0;i<3;i++)part(new THREE.ConeGeometry(.12,.5,7),trim,[side*(.66+i*.18),2.25-i*.06,-.05],[1,1,1],[0,0,-side*.75]);
+   plate(.31,.62,.09,dark,[side*.31,.54,-.29],[0,0,side*.06]);
+  }
+  capePanel([[-.32,.32],[.32,.32],[.3,-.45],[.18,-1.46],[.03,-1.18],[-.19,-1.48],[-.32,-.7]],dark,[0,1.03,.55],[0,0,0]);
+  plate(.96,.42,.14,trim,[0,1.73,-.81]);
+  plate(.74,.23,.09,dark,[0,1.72,-.91]);
+  for(let i=0;i<6;i++)part(new THREE.CylinderGeometry(.018,.018,.11,8),glow,[(i-2.5)*.12,1.72,-.98],[1,1,1],[Math.PI/2,0,0]);
  }
  // Shoulder shells, articulated arms and oversized forearm guards.
  const armL=new THREE.Group(),armR=new THREE.Group();armL.position.set(-.66,1.94,0);armR.position.set(.66,1.94,0);root.add(armL,armR);
