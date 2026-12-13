@@ -537,6 +537,27 @@ function makeOtherBoss(scene,type){
   }
   plate(.12,.19,.09,trim,[0,2.29,-.48]);
  }
+ // Fine facial planes and recessed mouth details: small layered forms catch the key light
+ // and stop the six silhouettes reading as smooth masks at close range.
+ const jawTone=type===2?dark:base;
+ for(const side of [-1,1]){
+  plate(type===2?.2:.17,.14,.055,type===3?trim:jawTone,[side*.235,2.29,-.455],[0,0,side*.16]);
+  const cheekRivet=part(new THREE.SphereGeometry(.022,10,8),type===5?glow:trim,[side*.285,2.34,-.51],[1,1,.48]);
+  cheekRivet.castShadow=false;
+ }
+ if(type!==3){
+  const bridge=part(new THREE.CapsuleGeometry(.035,.16,3,8),type===2?trim:dark,[0,2.37,-.505],[1,.85,.5],[0,0,0]);
+  bridge.castShadow=false;
+ }
+ const mouthBase=plate(type===2?.34:.28,.075,.045,dark,[0,2.205,-.49]);
+ for(let i=0;i<4;i++){
+  const x=(i-1.5)*(type===2?.068:.055);
+  const tooth=part(new THREE.BoxGeometry(.018,.035,.012),type===2?trim:(type===5?glow:edge),[x,2.205,-.522]);
+  tooth.castShadow=false;
+ }
+ // A subtle lower-jaw rim gives the face a readable transition into the neck.
+ const jawRim=part(new THREE.CapsuleGeometry(.018,.31,3,8),trim,[0,2.13,-.445],[1,.8,.7],[0,0,Math.PI/2]);
+ jawRim.castShadow=false;
  // Long silhouette pieces from the concept sheet: cloth, crystal, and armor extensions.
  if(type===1){
   // Black-red split mantle with torn pointed ends.
