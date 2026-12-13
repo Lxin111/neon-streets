@@ -29,7 +29,7 @@ function flattenFiles(node, prefix = '', output = []) {
   }
   return output;
 }
-function pickMap(files, kind) {
+function pickMap(files, kind, materialKey) {
   const patterns = {
     diff: /diffuse|albedo|base.?color|(^|\/)diff($|\/)/i,
     normal: /nor_gl|normal/i,
@@ -42,7 +42,12 @@ function pickMap(files, kind) {
   // Use 2K source maps for the visually dominant albedo and normal channels;
   // 1K remains sufficient for roughness/height/metal masks. Fall back to the
   // best available resolution when a provider asset lacks the preferred tier.
-  const targetResolution = kind === 'diff' || kind === 'normal' ? '2k' : '1k';
+  // Hero surfaces receive 4K albedo + normal detail; secondary surfaces use 2K.
+  // Scalar masks stay at 2K where available to keep GPU memory predictable.
+  const heroSurface = ['asphalt', 'concrete', 'metal'].includes(materialKey);
+  const targetResolution = kind === 'diff' || kind === 'normal'
+    ? (heroSurface ? '4k' : '2k')
+    : '2k';
   const hasTarget = candidates.some(file => new RegExp('(^|/)' + targetResolution + '(/|$)', 'i').test(file.path));
   const resolutionFiltered = hasTarget
     ? candidates.filter(file => new RegExp('(^|/)' + targetResolution + '(/|$)', 'i').test(file.path))
@@ -53,7 +58,7 @@ function pickMap(files, kind) {
       const ext = path.extname(new URL(file.url).pathname).slice(1).toLowerCase();
       const format = preferred.indexOf(ext);
       const res = file.path.split('/').find(part => /^[0-9]+k$/i.test(part))?.toLowerCase();
-      const resolutionRank = res === targetResolution ? 0 : res === '1k' ? 10 : res === '2k' ? 20 : res === '4k' ? 30 : 40;
+      const resolutionRank = res === targetResolution ? 0 : res === '4k' ? 10 : res === '2k' ? 20 : res === '1k' ? 30 : 40;
       return resolutionRank + (format < 0 ? 9 : format);
     };
     return rank(a) - rank(b);
@@ -76,7 +81,7 @@ async function main() {
     const files = flattenFiles(fileTree);
     const selected = {};
     for (const mapKind of ['diff', 'normal', 'rough', 'height', 'metal']) {
-      const file = pickMap(files, mapKind);
+      const file = pickMap(files, mapKind, spec.key);
       if (!file) continue;
       const ext = path.extname(new URL(file.url).pathname).slice(1).toLowerCase() || 'jpg';
       const filename = 'pbr_' + spec.key + '_' + mapKind + '.' + ext;
