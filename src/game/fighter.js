@@ -649,7 +649,7 @@ function makeOtherBoss(scene,type){
   for(const side of [-1,1]){
    const rim=part(new THREE.TorusGeometry(.061,.012,8,24),opticRim,[side*.235,2.52,-.54],[1,.72,.42],[Math.PI/2,0,0]);
    const iris=part(new THREE.SphereGeometry(.034,16,12),opticGlow,[side*.235,2.52,-.548],[1,.72,.38]);
-   optics.push(iris);rim.castShadow=false;
+   iris.userData.bossOpticGlow=true;optics.push(iris);rim.castShadow=false;
   }
   part(new THREE.BoxGeometry(.38,.012,.012),opticRim,[0,2.445,-.526]);
  }else if(type===5){
@@ -2328,14 +2328,19 @@ initMinimap(){
   // The chest reactor breathes independently of the locomotion cycle; its
   // inner machined ring counter-rotates while the crystal pulses in intensity.
   const reactor=root.userData?.bossReactor;
+  const pulse=.5+.5*Math.sin(phase*2.7+(e.bossType||0)*.63);
   if(reactor){
-   const pulse=.5+.5*Math.sin(phase*2.7+(e.bossType||0)*.63);
    const exposed=e.weakpointOpen?1:0;
    reactor.core.scale.setScalar(.94+pulse*.12+exposed*.16);
    reactor.inner.rotation.z=phase*(e.enraged?1.8:1.05);
    reactor.bezel.rotation.z=-phase*.12;
    reactor.trim.emissiveIntensity=reactor.baseIntensity+pulse*(e.enraged?.72:.34)+exposed*.9;
    reactor.light.intensity=5.5+pulse*(e.enraged?7:3.5)+exposed*12;
+  }
+  for(const optic of root.userData?.bossOptics||[]){
+   if(optic.userData.bossOpticGlow&&optic.material?.emissive){
+    optic.material.emissiveIntensity=1.05+pulse*(e.enraged?1.25:.55)+(e.weakpointOpen?.45:0);
+   }
   }
   const stride=Math.sin(rig.anim)*.32;if(rig.legL)rig.legL.rotation.x=stride;if(rig.legR)rig.legR.rotation.x=-stride;
   if(rig.armL)rig.armL.rotation.x=THREE.MathUtils.damp(rig.armL.rotation.x,Math.sin(phase*1.6)*.08,4,dt);if(rig.armR){rig.armR.rotation.x=THREE.MathUtils.damp(rig.armR.rotation.x,Math.sin(phase*1.6+1)*.08,4,dt);rig.armR.rotation.z=THREE.MathUtils.damp(rig.armR.rotation.z,0,4,dt);}
