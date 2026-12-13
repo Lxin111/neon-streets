@@ -461,6 +461,7 @@ function makeOtherBoss(scene,type){
  trim.bumpScale=.014;trim.roughness=.3;trim.metalness=.86;trim.needsUpdate=true;
  dark.roughness=.58;dark.metalness=.62;
  const glow=new THREE.MeshStandardMaterial({color:p.glow,emissive:p.glow,emissiveIntensity:2.2,metalness:.28,roughness:.2});
+ const armorEdge=new THREE.MeshStandardMaterial({color:p.trim,metalness:.9,roughness:.24,emissive:p.glow,emissiveIntensity:.18});
  const part=(geo,material,pos,scale,rot,parent=root)=>{const m=new THREE.Mesh(geo,material);m.position.set(...pos);if(scale)m.scale.set(...scale);if(rot)m.rotation.set(...rot);m.castShadow=true;m.receiveShadow=true;parent.add(m);return m;};
  const orb=(r,material,pos,scale,parent=root)=>part(new THREE.SphereGeometry(r,24,18),material,pos,scale,null,parent);
  const plate=(w,h,d,material,pos,rot)=>{
