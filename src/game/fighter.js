@@ -1598,7 +1598,9 @@ export class FighterGame{
   reactorBezel.position.set(0,1.35,-.315);root.add(reactorBezel);
   const reactorInner=new THREE.Mesh(new THREE.TorusGeometry(type===3?.205:.145,.008,8,40),trim);
   reactorInner.position.set(0,1.35,-.326);root.add(reactorInner);
-  root.userData.bossReactor={core,bezel:reactorBezel,inner:reactorInner,trim,baseIntensity:trim.emissiveIntensity};
+  const reactorLight=new THREE.PointLight(palette.glow,5.5,4.2,2);
+  reactorLight.position.set(0,1.35,-.68);root.add(reactorLight);
+  root.userData.bossReactor={core,bezel:reactorBezel,inner:reactorInner,trim,light:reactorLight,baseIntensity:trim.emissiveIntensity};
   for(let i=0;i<8;i++){
    const angle=i*Math.PI/4,radius=type===3?.245:.19;
    const indexMark=new THREE.Mesh(new THREE.BoxGeometry(.025,.009,.012),trim);
@@ -2299,6 +2301,7 @@ initMinimap(){
    reactor.inner.rotation.z=phase*(e.enraged?1.8:1.05);
    reactor.bezel.rotation.z=-phase*.12;
    reactor.trim.emissiveIntensity=reactor.baseIntensity+pulse*(e.enraged?.72:.34);
+   reactor.light.intensity=5.5+pulse*(e.enraged?7:3.5);
   }
   const stride=Math.sin(rig.anim)*.32;if(rig.legL)rig.legL.rotation.x=stride;if(rig.legR)rig.legR.rotation.x=-stride;
   if(rig.armL)rig.armL.rotation.x=THREE.MathUtils.damp(rig.armL.rotation.x,Math.sin(phase*1.6)*.08,4,dt);if(rig.armR){rig.armR.rotation.x=THREE.MathUtils.damp(rig.armR.rotation.x,Math.sin(phase*1.6+1)*.08,4,dt);rig.armR.rotation.z=THREE.MathUtils.damp(rig.armR.rotation.z,0,4,dt);}
