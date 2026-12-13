@@ -211,11 +211,37 @@ function proceduralTexture(base,kind='fabric',seed=1){
  let n=(seed>>>0)||1;const rand=()=>{n=(n*1664525+1013904223)>>>0;return n/4294967296;};
  const image=ctx.getImageData(0,0,size,size),d=image.data;for(let i=0;i<d.length;i+=4){const v=(rand()-.5)*(kind==='skin'?22:kind==='stone'?38:18);d[i]=THREE.MathUtils.clamp(d[i]+v,0,255);d[i+1]=THREE.MathUtils.clamp(d[i+1]+v,0,255);d[i+2]=THREE.MathUtils.clamp(d[i+2]+v,0,255);}ctx.putImageData(image,0,0);
  if(kind==='fabric'){ctx.globalAlpha=.13;ctx.strokeStyle='#fff';for(let y=0;y<256;y+=4){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(256,y);ctx.stroke();}ctx.globalAlpha=1;}
- if(kind==='skin'){ctx.globalAlpha=.11;for(let i=0;i<18000;i++){ctx.fillStyle=rand()>.52?'#d5efbd':'#183d20';ctx.beginPath();ctx.ellipse(rand()*size,rand()*size,.35+rand()*1.5,.45+rand()*2,rand()*Math.PI,0,Math.PI*2);ctx.fill();}ctx.globalAlpha=.08;for(let i=0;i<260;i++){const x=rand()*size,y=rand()*size;ctx.strokeStyle=rand()>.5?'#b7d98c':'#173b1e';ctx.lineWidth=.5+rand()*1.4;ctx.beginPath();ctx.moveTo(x,y);ctx.bezierCurveTo(x+rand()*12,y+rand()*5,x-rand()*12,y+rand()*12,x+(rand()-.5)*20,y+(rand()-.5)*16);ctx.stroke();}ctx.globalAlpha=1;}
+ if(kind==='skin'){
+  // Warm, low-contrast pores replace the green speckling that read like stone.
+  ctx.globalAlpha=.055;
+  for(let i=0;i<Math.floor(size*size/95);i++){
+   const x=rand()*size,y=rand()*size,r=.25+rand()*.85;
+   ctx.fillStyle=rand()>.52?'#e9b49a':'#704b3e';
+   ctx.beginPath();ctx.ellipse(x,y,r,r*(.7+rand()*.8),rand()*Math.PI,0,Math.PI*2);ctx.fill();
+  }
+  ctx.globalAlpha=.035;
+  for(let i=0;i<190;i++){
+   const x=rand()*size,y=rand()*size;
+   ctx.strokeStyle=rand()>.5?'#e6ad91':'#795044';ctx.lineWidth=.35+rand()*.55;
+   ctx.beginPath();ctx.moveTo(x,y);ctx.bezierCurveTo(x+rand()*8,y+rand()*4,x-rand()*8,y+rand()*8,x+(rand()-.5)*14,y+(rand()-.5)*10);ctx.stroke();
+  }
+  ctx.globalAlpha=1;
+ }
  if(kind==='stone'){ctx.globalAlpha=.35;ctx.strokeStyle='#15191c';for(let i=0;i<48;i++){const x=rand()*256,y=rand()*256;ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x+(rand()-.5)*38,y+(rand()-.5)*48);ctx.stroke();}ctx.globalAlpha=1;}
  const tex=new THREE.CanvasTexture(canvas);tex.colorSpace=THREE.SRGBColorSpace;tex.wrapS=tex.wrapT=THREE.RepeatWrapping;tex.anisotropy=8;return tex;
 }
-function texturedMat(color,kind,seed,roughness=.72,metalness=0){const map=proceduralTexture(color,kind,seed),bump=kind==='skin'?map.clone():null;if(bump){bump.colorSpace=THREE.NoColorSpace;bump.needsUpdate=true;}return new THREE.MeshStandardMaterial({color,map,bumpMap:bump,bumpScale:kind==='skin'?.018:.025,roughness,metalness});}
+const skinBumpCache=new Map();
+function proceduralSkinBump(seed=1){
+ const key=seed>>>0;if(skinBumpCache.has(key))return skinBumpCache.get(key);
+ const size=512,canvas=document.createElement('canvas');canvas.width=canvas.height=size;
+ const ctx=canvas.getContext('2d');const image=ctx.createImageData(size,size);let n=(key||1);
+ const rand=()=>{n=(n*1664525+1013904223)>>>0;return n/4294967296;};
+ for(let i=0;i<image.data.length;i+=4){const v=124+Math.floor(rand()*9);image.data[i]=image.data[i+1]=image.data[i+2]=v;image.data[i+3]=255;}
+ ctx.putImageData(image,0,0);ctx.globalAlpha=.12;
+ for(let i=0;i<4200;i++){const r=.35+rand()*.85;ctx.fillStyle=rand()>.5?'#555555':'#aaaaaa';ctx.beginPath();ctx.arc(rand()*size,rand()*size,r,0,Math.PI*2);ctx.fill();}
+ ctx.globalAlpha=1;const texture=new THREE.CanvasTexture(canvas);texture.colorSpace=THREE.NoColorSpace;texture.wrapS=texture.wrapT=THREE.RepeatWrapping;texture.repeat.set(2,2);texture.anisotropy=8;skinBumpCache.set(key,texture);return texture;
+}
+function texturedMat(color,kind,seed,roughness=.72,metalness=0){const map=proceduralTexture(color,kind,seed),bump=kind==='skin'?proceduralSkinBump(seed):null;return new THREE.MeshStandardMaterial({color,map,bumpMap:bump,bumpScale:kind==='skin'?.009:.025,roughness,metalness});}
 function makeEliteSuit(scene,seed=0){
  const root=new THREE.Group();scene.add(root);const skin=texturedMat('#bd8e70','skin',seed+1,.82),suit=texturedMat(seed%2?'#252b35':'#171d27','fabric',seed+2,.88),pants=texturedMat('#171d27','fabric',seed+3,.9),shirt=texturedMat('#e4e5df','fabric',seed+4,.78),tie=mat(seed%2?'#6d1e2c':'#263f66',.72),shoe=mat('#111318',.3,.12),gold=mat('#b89a5b',.3,.72);
  const part=(geo,material,pos,scale,rot)=>{const m=new THREE.Mesh(geo,material);m.position.set(...pos);if(scale)m.scale.set(...scale);if(rot)m.rotation.set(...rot);m.castShadow=true;m.receiveShadow=true;root.add(m);return m;};
