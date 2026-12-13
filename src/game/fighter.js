@@ -1595,7 +1595,7 @@ export class FighterGame{
   const bossMesh=(geometry,material)=>{
    if(!geometry)throw new Error('Boss mesh received empty geometry');
    if(geometry.morphAttributes==null)geometry.morphAttributes={};
-   return bossMesh(geometry,material);
+   return new THREE.Mesh(geometry,material);
   };
   const metalGrain=gearMetalSurface();
   // Six distinct alloy palettes keep each boss readable under the same city lighting.
