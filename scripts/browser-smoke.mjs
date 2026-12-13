@@ -396,6 +396,7 @@ try {
 
 
   // Capture all six campaign bosses individually for actual in-engine art review.
+  await page.evaluate(() => { const {game}=window.__NEON_STREETS_TEST__; if(game.fpWeapon) game.fpWeapon.visible=false; });
   const bossReview = [];
   for (let type = 0; type < 6; type++) {
     const review = await page.evaluate(type => {
@@ -431,6 +432,7 @@ try {
   }
   if (bossReview.length !== 6 || bossReview.some(b => !b.finite || b.meshes < 30)) throw new Error('Six-boss model geometry validation failed: ' + JSON.stringify(bossReview));
   console.log('PASS: six distinct boss models have finite geometry and individual in-engine screenshots: ' + JSON.stringify(bossReview));
+  await page.evaluate(() => { const {game}=window.__NEON_STREETS_TEST__; if(game.fpWeapon) game.fpWeapon.visible=true; });
   const bossSystems = await page.evaluate(() => {
     const { game } = window.__NEON_STREETS_TEST__;
     const selected = [];
