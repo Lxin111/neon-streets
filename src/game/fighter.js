@@ -1448,6 +1448,46 @@ export class FighterGame{
    for(let row=0;row<3;row++)for(const side of [-1,1]){const scale=new THREE.Mesh(new THREE.SphereGeometry(.14,16,12),trim);scale.scale.set(1.25,.58,.32);scale.position.set(side*(.19+row*.025),1.32-row*.17,-.29);scale.rotation.z=side*.12;root.add(scale);}
    const hammerGlow=new THREE.PointLight('#7acbff',18,8,2);hammerGlow.position.set(.9,1.45,-.5);root.add(hammerGlow);
    for(const side of [-1,1]){const knee=new THREE.Mesh(new THREE.DodecahedronGeometry(.2),armor);knee.position.set(side*.22,.47,-.13);root.add(knee);}
+  }else if(type===0){
+   // Crimson juggernaut: broad overlapping sternum plates and reinforced shoulder rims.
+   const under=new THREE.MeshStandardMaterial({color:'#171e28',metalness:.38,roughness:.58});
+   const plateGeo=new THREE.CapsuleGeometry(.115,.25,5,12);
+   for(let row=0;row<3;row++){
+    const plate=new THREE.Mesh(plateGeo,armor);
+    plate.position.set(0,1.58-row*.19,-.285+row*.018);
+    plate.rotation.z=Math.PI/2;
+    plate.scale.set(1.35,1,.42);
+    plate.castShadow=true;root.add(plate);
+    const seam=new THREE.Mesh(new THREE.BoxGeometry(.34,.012,.018),trim);
+    seam.position.set(0,1.66-row*.19,-.322+row*.018);root.add(seam);
+   }
+   for(const side of [-1,1]){
+    const guard=new THREE.Mesh(new THREE.SphereGeometry(.28,20,14),under);
+    guard.position.set(side*.49,1.66,.04);guard.scale.set(1.35,.88,1.18);root.add(guard);
+    const ridge=new THREE.Mesh(new THREE.TorusGeometry(.23,.026,8,24),trim);
+    ridge.position.set(side*.49,1.66,-.16);ridge.rotation.y=Math.PI/2;root.add(ridge);
+    for(let i=0;i<4;i++){
+     const bolt=new THREE.Mesh(new THREE.SphereGeometry(.018,10,8),trim);
+     bolt.position.set(side*(.32+i*.095),1.47,-.34);root.add(bolt);
+    }
+   }
+  }else if(type===1){
+   // Stalker carapace: layered dorsal shell segments and articulated side plates.
+   const shellMat=new THREE.MeshStandardMaterial({color:'#111c29',metalness:.72,roughness:.28,bumpMap:metalGrain,bumpScale:.009,roughnessMap:metalGrain});
+   for(let row=0;row<4;row++){
+    const shellPlate=new THREE.Mesh(new THREE.SphereGeometry(.25,20,14),shellMat);
+    shellPlate.position.set(0,1.64-row*.19,.2+row*.045);
+    shellPlate.scale.set(1.35,.55,.42);shellPlate.castShadow=true;root.add(shellPlate);
+    const ridge=new THREE.Mesh(new THREE.TorusGeometry(.19,.018,7,24),trim);
+    ridge.position.set(0,1.64-row*.19,.29+row*.045);root.add(ridge);
+   }
+   for(const side of [-1,1])for(let i=0;i<3;i++){
+    const sidePlate=new THREE.Mesh(new THREE.ConeGeometry(.13,.48-i*.07,8),armor);
+    sidePlate.position.set(side*(.48+i*.09),1.49-i*.15,.08+i*.08);
+    sidePlate.rotation.z=side*-.72;sidePlate.rotation.x=.35;sidePlate.castShadow=true;root.add(sidePlate);
+   }
+   const spine=new THREE.Mesh(new THREE.CylinderGeometry(.035,.07,.72,10),trim);
+   spine.position.set(0,1.52,.42);spine.rotation.x=Math.PI/2;root.add(spine);
   }else if(type===3){
    const ribMat=new THREE.MeshStandardMaterial({color:'#261c35',metalness:.72,roughness:.3,emissive:'#42146c',emissiveIntensity:.3});
    for(let row=0;row<4;row++)for(const side of [-1,1]){const rib=new THREE.Mesh(new THREE.CapsuleGeometry(.045,.26,4,8),ribMat);rib.position.set(side*(.2+row*.015),1.38-row*.13,-.245);rib.rotation.z=side*.62;root.add(rib);}
@@ -1457,6 +1497,40 @@ export class FighterGame{
    const mantle=new THREE.Mesh(new THREE.ConeGeometry(.72,1.15,8,1,true),ribMat);mantle.position.set(0,1.45,.28);mantle.rotation.x=-.25;root.add(mantle);
    const voidCore=new THREE.Mesh(new THREE.IcosahedronGeometry(.22,2),new THREE.MeshStandardMaterial({color:'#a85cff',emissive:'#7b22e6',emissiveIntensity:1.7,metalness:.45,roughness:.16}));voidCore.position.set(0,1.42,-.34);root.add(voidCore);
    const voidLight=new THREE.PointLight('#a34cff',26,10,2);voidLight.position.set(0,1.42,-.65);root.add(voidLight);
+  }else if(type===4){
+   // Death-knight profile: layered gorget, overlapping breastplate and rear crest.
+   const gorget=new THREE.Mesh(new THREE.TorusGeometry(.36,.085,12,36),armor);
+   gorget.position.set(0,1.78,-.08);gorget.scale.set(1.12,.72,1);root.add(gorget);
+   const breast=new THREE.Mesh(new THREE.CapsuleGeometry(.22,.48,6,16),armor);
+   breast.position.set(0,1.38,-.29);breast.scale.set(1.25,1,.42);breast.rotation.z=Math.PI/2;root.add(breast);
+   for(const side of [-1,1]){
+    const flange=new THREE.Mesh(new THREE.ConeGeometry(.12,.52,8),trim);
+    flange.position.set(side*.42,1.55,-.14);flange.rotation.z=side*.9;root.add(flange);
+    for(let i=0;i<4;i++){
+     const rivet=new THREE.Mesh(new THREE.SphereGeometry(.014,10,8),trim);
+     rivet.position.set(side*(.18+i*.075),1.25,-.34);root.add(rivet);
+    }
+   }
+   const crest=new THREE.Mesh(new THREE.ConeGeometry(.16,.78,8),armor);
+   crest.position.set(0,2.02,.22);crest.rotation.x=-.35;root.add(crest);
+   const crestLine=new THREE.Mesh(new THREE.CylinderGeometry(.012,.012,.52,8),trim);
+   crestLine.position.set(0,1.99,.31);root.add(crestLine);
+  }else if(type===5){
+   // Frost sentinel: wide collar wings, segmented chest ribs and twin dorsal fins.
+   const collar=new THREE.Mesh(new THREE.TorusGeometry(.42,.07,10,36),armor);
+   collar.position.set(0,1.78,-.04);collar.scale.set(1.28,.62,1);root.add(collar);
+   for(const side of [-1,1]){
+    const wing=new THREE.Mesh(new THREE.ConeGeometry(.19,.82,8),trim);
+    wing.position.set(side*.53,1.72,.04);wing.rotation.z=side*.82;wing.rotation.x=.2;wing.castShadow=true;root.add(wing);
+    for(let row=0;row<3;row++){
+     const rib=new THREE.Mesh(new THREE.BoxGeometry(.17,.09,.055),armor);
+     rib.position.set(side*(.13+row*.11),1.38-row*.14,-.29);rib.rotation.z=side*.12;root.add(rib);
+    }
+    const dorsal=new THREE.Mesh(new THREE.ConeGeometry(.13,.68,8),armor);
+    dorsal.position.set(side*.2,1.63,.31);dorsal.rotation.x=-.55;dorsal.rotation.z=side*.2;root.add(dorsal);
+   }
+   const frostCore=new THREE.Mesh(new THREE.OctahedronGeometry(.18,1),trim);
+   frostCore.position.set(0,1.37,-.37);root.add(frostCore);
   }
  }
  bind(){
