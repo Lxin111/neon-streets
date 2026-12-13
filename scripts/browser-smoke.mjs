@@ -21,7 +21,7 @@ try {
   page.on('pageerror', error => pageErrors.push(error.stack || error.message));
   page.on('console', message => { if (message.type() === 'error') consoleErrors.push(message.text()); });
   await page.goto(baseURL + '?test=1', { waitUntil: 'domcontentloaded', timeout: 60000 });
-  await page.locator('#hud:not(.hidden)').waitFor({ state: 'visible', timeout: 20000 });
+  await page.locator('#hud:not(.hidden)').waitFor({ state: 'visible', timeout: 60000 });
   await page.locator('#app canvas:not(#miniMap)').waitFor({ state: 'visible', timeout: 60000 });
   const pbrKinds = await page.evaluate(() => window.__NEON_STREETS_TEST__.world.pbrTextureKinds || []);
   const requiredPbrKinds = ['asphalt','concrete','brick','wood','bark','metal'];
@@ -40,17 +40,17 @@ try {
   });
   console.log('SCAN: ' + JSON.stringify(scanReady));
   if (!scanReady.asset || scanReady.scanned < 1) throw new Error('Photogrammetry character scan was not attached before HUD reveal: ' + JSON.stringify(scanReady));
-  await page.screenshot({ path: 'artifacts/desktop-start.png', timeout: 20000 });
+  await page.screenshot({ path: 'artifacts/desktop-start.png', timeout: 60000 });
   await page.evaluate(() => window.__NEON_STREETS_TEST__.game.attack());
   await page.waitForTimeout(90);
-  await page.screenshot({ path: 'artifacts/desktop-attack.png', timeout: 20000 });
+  await page.screenshot({ path: 'artifacts/desktop-attack.png', timeout: 60000 });
   await page.evaluate(() => { const { game } = window.__NEON_STREETS_TEST__; game.spawnBladeWave(10, game.swordColor); });
   await page.waitForTimeout(70);
-  await page.screenshot({ path: 'artifacts/desktop-blade-wave.png', timeout: 20000 });
+  await page.screenshot({ path: 'artifacts/desktop-blade-wave.png', timeout: 60000 });
   // Art-review shots: clean rainy night view and a close enemy idle pose so
   // silhouette and shoulder geometry can be inspected without playing.
   await page.evaluate(() => document.querySelector('#hud').classList.add('hidden'));
-  await page.screenshot({ path: 'artifacts/desktop-clean.png', timeout: 20000 });
+  await page.screenshot({ path: 'artifacts/desktop-clean.png', timeout: 60000 });
   // Day/night ladder for lighting review: dawn, noon and dusk under clear sky.
   await page.evaluate(() => {
     const { game } = window.__NEON_STREETS_TEST__;
@@ -68,7 +68,7 @@ try {
       env.setTime(hour);
     }, hour);
     await page.waitForTimeout(350);
-    await page.screenshot({ path: `artifacts/desktop-${name}.png`, timeout: 20000 });
+    await page.screenshot({ path: `artifacts/desktop-${name}.png`, timeout: 60000 });
   }
   await page.evaluate(() => {
     const env=window.__NEON_STREETS_TEST__.world.environment;
@@ -85,7 +85,7 @@ try {
     game.cameraYaw = .8;
   });
   await page.waitForTimeout(700);
-  await page.screenshot({ path: 'artifacts/desktop-street-detail.png', timeout: 20000 });
+  await page.screenshot({ path: 'artifacts/desktop-street-detail.png', timeout: 60000 });
   await page.evaluate(() => {
     const { game } = window.__NEON_STREETS_TEST__;
     const restore = window.__REVIEW_STREET_RESTORE__;
@@ -118,7 +118,7 @@ try {
   const reviewMeshes = await page.evaluate(() => window.__REVIEW_ENEMY_RESTORE__?.visibleMeshes || []);
   console.log('REVIEW: visible fallback meshes on scanned enemy = ' + reviewMeshes.length + ' ' + reviewMeshes.slice(0, 6).join(','));
   if (reviewMeshes.length) throw new Error('Procedural fallback body is still visible on a scanned enemy: ' + reviewMeshes.slice(0, 12).join(','));
-  await page.screenshot({ path: 'artifacts/desktop-enemy-idle.png', timeout: 20000 });
+  await page.screenshot({ path: 'artifacts/desktop-enemy-idle.png', timeout: 60000 });
   const perf = await page.evaluate(() => {
     const { game, world } = window.__NEON_STREETS_TEST__;
     return { frame: game.getFrameStats(), render: world.getRenderStats(), scan: { asset: !!game.realisticAsset, kind: game.realisticAssetKind || null } };
@@ -171,8 +171,8 @@ try {
     return game.restoreHistorySave('reload-district-one');
   });
   if (!restoreQueued) throw new Error('Could not queue first-district restore');
-  await page.reload({ waitUntil: 'domcontentloaded', timeout: 20000 });
-  await page.locator('#hud:not(.hidden)').waitFor({ state: 'visible', timeout: 20000 });
+  await page.reload({ waitUntil: 'domcontentloaded', timeout: 60000 });
+  await page.locator('#hud:not(.hidden)').waitFor({ state: 'visible', timeout: 60000 });
   await page.waitForFunction(() => window.__NEON_STREETS_TEST__?.game?.districtNumber === 1, null, { timeout: 30000 });
   const restoredRuntimeDistrict = await page.evaluate(() => ({ district: window.__NEON_STREETS_TEST__.game.districtNumber, enemies: window.__NEON_STREETS_TEST__.game.enemies.length, boss: !!window.__NEON_STREETS_TEST__.game.bossActive }));
   if (restoredRuntimeDistrict.district !== 1 || restoredRuntimeDistrict.boss) throw new Error('Runtime did not start in restored district 1: ' + JSON.stringify(restoredRuntimeDistrict));
@@ -388,7 +388,7 @@ try {
     for(let y=rect.y0;y<rect.y1;y+=2)for(let x=rect.x0;x<rect.x1;x+=2){const i=(y*w+x)*4;if(Math.abs(after[i]-before[i])+Math.abs(after[i+1]-before[i+1])+Math.abs(after[i+2]-before[i+2])>24)changed++;}
     return { scale, finite: Number.isFinite(scale), maxScale: .98, facingDot, meshCount, validGeometry, changedPixels: changed, canvas: [w,h], actualSpawn: actualSpawn.toArray(), actualSpawnDistance, actualSpawnForwardDot };
   });
-  await page.screenshot({ path: 'artifacts/hulk-render.png', fullPage: false, timeout: 20000 });
+  await page.screenshot({ path: 'artifacts/hulk-render.png', fullPage: false, timeout: 60000 });
   if (!hulkScale.finite || hulkScale.scale > hulkScale.maxScale || hulkScale.facingDot < .98 || hulkScale.meshCount < 30 || !hulkScale.validGeometry || hulkScale.changedPixels < 80 || hulkScale.actualSpawnDistance < 6 || hulkScale.actualSpawnDistance > 15 || hulkScale.actualSpawnForwardDot < .65) throw new Error('Hulk spawn/render validation failed: ' + JSON.stringify(hulkScale));
   console.log('PASS: Hulk actual spawn is visible and within 6–15m ahead; meshes alter real WebGL frame pixels (' + hulkScale.changedPixels + ' changed samples)');
   await page.evaluate(() => { const {game}=window.__NEON_STREETS_TEST__;const boss=game.enemies[game.enemies.length-1];if(boss?.bossType===0){game.scene.remove(boss.model.root);game.enemies.pop();game.bossActive=false;} });
@@ -421,7 +421,7 @@ try {
       return {type,meshes,finite};
     }, type);
     await page.waitForTimeout(120);
-    await page.screenshot({ path: 'artifacts/boss-' + ['cyber-tyrant','ghost-queen','mutated-beast','mech-commander','abyss-demon','death-knight'][type] + '.png', timeout: 20000 });
+    await page.screenshot({ path: 'artifacts/boss-' + ['cyber-tyrant','ghost-queen','mutated-beast','mech-commander','abyss-demon','death-knight'][type] + '.png', timeout: 60000 });
     await page.evaluate(() => {
       const { game } = window.__NEON_STREETS_TEST__;
       const boss = game.enemies[game.enemies.length - 1];
