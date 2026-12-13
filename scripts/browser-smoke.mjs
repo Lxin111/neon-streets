@@ -68,15 +68,18 @@ try {
       firstWalkTime: firstTime,
       secondWalkTime: secondTime,
       clipDuration: walk?.getClip?.().duration || 0,
-      trackCount: walk?.getClip?.().tracks?.length || 0
+      trackCount: walk?.getClip?.().tracks?.length || 0,
+      idlePoseTime: game.realisticIdlePoseTime,
+      idleClipDuration: rig?.actions?.idle?.getClip?.().duration || 0,
+      idleSingleKeyTracks: (rig?.actions?.idle?.getClip?.().tracks || []).every(track => track.times.length === 1)
     };
     if (rig?.actions?.idle && rig.mixer) {
-      walk?.stop(); const idle = rig.actions.idle; idle.reset().play(); idle.timeScale = 0; idle.time = .08; rig.activeAction = idle; rig.mixer.update(0);
+      walk?.stop(); const idle = rig.actions.idle; idle.reset().play(); idle.timeScale = 0; idle.time = 0; rig.activeAction = idle; rig.mixer.update(0);
     }
     return result;
   });
   console.log('SCAN ANIMATION: ' + JSON.stringify(animationCloneCheck));
-  if (!animationCloneCheck.distinctSkeletons || !animationCloneCheck.independentBones || !animationCloneCheck.walkTimeAdvanced || animationCloneCheck.trackCount < 1) {
+  if (!animationCloneCheck.distinctSkeletons || !animationCloneCheck.independentBones || !animationCloneCheck.walkTimeAdvanced || animationCloneCheck.trackCount < 1 || !Number.isFinite(animationCloneCheck.idlePoseTime) || animationCloneCheck.idleClipDuration > .02 || !animationCloneCheck.idleSingleKeyTracks) {
     throw new Error('Scanned character clone/animation verification failed: ' + JSON.stringify(animationCloneCheck));
   }
   await page.screenshot({ path: 'artifacts/desktop-start.png', timeout: 60000 });
