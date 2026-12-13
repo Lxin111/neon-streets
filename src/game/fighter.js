@@ -406,9 +406,18 @@ function makeOtherBoss(scene,type){
  const glow=new THREE.MeshStandardMaterial({color:p.glow,emissive:p.glow,emissiveIntensity:2.2,metalness:.28,roughness:.2});
  const part=(geo,material,pos,scale,rot,parent=root)=>{const m=new THREE.Mesh(geo,material);m.position.set(...pos);if(scale)m.scale.set(...scale);if(rot)m.rotation.set(...rot);m.castShadow=true;m.receiveShadow=true;parent.add(m);return m;};
  const orb=(r,material,pos,scale)=>part(new THREE.SphereGeometry(r,24,18),material,pos,scale);
- const plate=(w,h,d,material,pos,rot)=>part(new THREE.BoxGeometry(w,h,d),material,pos,[1,1,1],rot);
+ const plate=(w,h,d,material,pos,rot)=>{
+  const shape=new THREE.Shape(),cut=Math.min(w*.18,h*.16);
+  shape.moveTo(-w/2+cut,-h/2);shape.lineTo(w/2-cut,-h/2);shape.lineTo(w/2,-h/2+cut);
+  shape.lineTo(w/2,h/2-cut);shape.lineTo(w/2-cut,h/2);shape.lineTo(-w/2+cut,h/2);
+  shape.lineTo(-w/2,h/2-cut);shape.lineTo(-w/2,-h/2+cut);shape.closePath();
+  const bevel=Math.max(.002,Math.min(w*.055,h*.055,d*.22,.035));
+  const geo=new THREE.ExtrudeGeometry(shape,{depth:d,steps:1,bevelEnabled:true,bevelSegments:2,bevelSize:bevel,bevelThickness:Math.min(d*.2,.025),curveSegments:2});
+  geo.translate(0,0,-d/2);
+  return part(geo,material,pos,null,rot);
+ };
  const body=orb(type===2?1.02:.82,base,[0,1.45,0],type===2?[1.22,1.18,1.05]:type===1?[.78,1.28,.68]:[1,1.08,.78]);
- const chest=part(new THREE.BoxGeometry(type===3?1.5:1.12,.72,.24),trim,[0,1.68,-.66],[1,1,1],[.04,0,0]);
+ const chest=plate(type===1?.86:type===2?1.42:type===3?1.5:type===4?1.12:1.28,.72,.26,trim,[0,1.68,-.66],[.04,0,0]);
  const core=orb(type===1?.24:type===4?.31:.2,glow,[0,1.62,-.82],[1,1.15,.42]);
  // Head, crown/helmet and silhouette-defining facial structures.
  const head=orb(type===2?.52:.43,base,[0,2.48,-.05],type===1?[.72,1.05,.72]:[1,1.08,.9]);
@@ -417,12 +426,21 @@ function makeOtherBoss(scene,type){
   part(new THREE.ConeGeometry(.08,.8,8),glow,[0,3.35,-.02],[1,1,1],[0,0,Math.PI]);
   // Layered spectral mantle and trailing cloth panels.
   for(let i=0;i<5;i++){const a=(i/5)*Math.PI*2;part(new THREE.ConeGeometry(.24,1.45,7,1),dark,[Math.sin(a)*.66,.92,Math.cos(a)*.48],[1,1,.42],[.15,0,Math.sin(a)*.2]);}
-  for(const side of [-1,1])part(new THREE.CapsuleGeometry(.055,.72,4,8),glow,[side*.54,1.1,.1],[1,1.25,1],[0,0,-side*.48]);
+  for(const side of [-1,1]){
+   part(new THREE.CapsuleGeometry(.055,.72,4,8),glow,[side*.54,1.1,.1],[1,1.25,1],[0,0,-side*.48]);
+   part(new THREE.ConeGeometry(.055,.78,9),glow,[side*.62,.48,-.26],[1,1,1],[Math.PI/2,0,-side*.18]);
+  }
+  for(let i=0;i<6;i++){const a=i/6*Math.PI*2;part(new THREE.SphereGeometry(.055,10,8),glow,[Math.cos(a)*.92,1.36+Math.sin(a)*.34,.16]);}
  }else if(type===2){
   // Crooked horns, jaw tusks, dorsal spines and asymmetrical growths.
   for(const side of [-1,1]){part(new THREE.ConeGeometry(.22,.92,7),trim,[side*.37,2.95,.06],[1,1,1],[0,0,-side*.58]);part(new THREE.ConeGeometry(.13,.55,7),dark,[side*.48,1.95,-.55],[1,1,1],[0,0,side*.38]);}
   for(let i=0;i<5;i++)part(new THREE.ConeGeometry(.13,.62,7),trim,[(i-2)*.27,2.05,.58],[1,1,1],[.42,0,0]);
   part(new THREE.ConeGeometry(.18,.5,7),trim,[0,2.27,-.54],[1,1,1],[Math.PI/2,0,0]);
+  // Exposed toxin sac, layered cysts and hooked foreclaws give the beast a less human outline.
+  orb(.38,base,[0,1.52,.72],[1.28,.88,.82]);
+  orb(.19,glow,[0,1.54,1.02],[1,1,.58]);
+  for(let i=0;i<5;i++){const x=(i-2)*.22;part(new THREE.ConeGeometry(.12,.48,7),trim,[x,2.12,.62],[1,1,1],[.32,0,x*.24]);}
+  for(const side of [-1,1])for(let i=0;i<3;i++)part(new THREE.ConeGeometry(.065,.4,7),trim,[side*(.55+i*.09),.56-i*.02,-.34],[1,1,1],[Math.PI/2,0,-side*.18]);
  }else if(type===3){
   // Command visor, antennae and stacked armored collar.
   plate(1.04,.2,.62,dark,[0,2.73,-.04]);plate(.78,.14,.16,glow,[0,2.55,-.48]);
@@ -432,12 +450,23 @@ function makeOtherBoss(scene,type){
   for(const side of [-1,1]){part(new THREE.ConeGeometry(.22,1.2,8),trim,[side*.34,3.1,.05],[1,1,1],[0,0,-side*.46]);part(new THREE.ConeGeometry(.12,.7,8),dark,[side*.7,1.9,.02],[1,1,1],[0,0,side*.5]);}
   part(new THREE.TorusGeometry(.62,.07,10,36),glow,[0,1.45,-.5],[1,1,.55],[Math.PI/2,0,0]);
   for(let i=0;i<6;i++){const a=i/6*Math.PI*2;part(new THREE.ConeGeometry(.12,.65,7),trim,[Math.cos(a)*.8,1.6,Math.sin(a)*.65],[1,1,1],[0,0,Math.cos(a)*.65]);}
+  // Ritual staff with a suspended shard and orbiting rune rings.
+  const staff=new THREE.Group();staff.position.set(1.02,1.34,.12);staff.rotation.z=-.1;root.add(staff);
+  part(new THREE.CylinderGeometry(.045,.075,2.65,12),dark,[0,.35,0],null,null,staff);
+  part(new THREE.ConeGeometry(.19,.48,8),trim,[0,1.9,0],[1,1,1],[Math.PI,0,0],staff);
+  orb(.22,glow,[0,2.08,0],[1,1,1]);
+  part(new THREE.TorusGeometry(.34,.035,8,28),glow,[0,2.08,0],[1,1,1],[Math.PI/2,0,0],staff);
  }else{
   // Knight helm, brow ridge, gorget and layered shoulder pauldrons.
   part(new THREE.ConeGeometry(.48,.65,6),trim,[0,3.02,.02],[1,1,1],[Math.PI,0,0]);
   plate(.86,.16,.22,glow,[0,2.55,-.43]);
   for(const side of [-1,1]){part(new THREE.SphereGeometry(.42,16,12),trim,[side*.82,2.0,0],[1.35,.7,1]);part(new THREE.ConeGeometry(.18,.7,7),trim,[side*1.02,2.25,-.03],[1,1,1],[0,0,-side*.75]);}
   plate(1.3,.22,.55,dark,[0,2.05,.42]);
+  // Segmented waist actuators, hydraulic pistons and illuminated chest telemetry.
+  for(const side of [-1,1]){
+   part(new THREE.CylinderGeometry(.055,.075,.62,10),trim,[side*.48,1.22,.16],[1,1,1],[0,0,side*.12]);
+   for(let i=0;i<4;i++)plate(.09,.065,.045,glow,[side*(.28+i*.14),1.72,-.82],[0,0,0]);
+  }
  }
  // Shoulder shells, articulated arms and oversized forearm guards.
  const armL=new THREE.Group(),armR=new THREE.Group();armL.position.set(-.66,1.94,0);armR.position.set(.66,1.94,0);root.add(armL,armR);
@@ -470,8 +499,11 @@ function makeOtherBoss(scene,type){
  if(type===5){
   // Heavy greatsword silhouette fixed to the back.
   const sword=new THREE.Group();sword.position.set(.55,1.45,.48);sword.rotation.z=-.18;root.add(sword);
-  part(new THREE.BoxGeometry(.13,1.9,.1),trim,[0,.15,0],null,null,sword);
-  part(new THREE.BoxGeometry(.52,.12,.16),dark,[0,-.55,0],null,null,sword);
+  const swordShape=new THREE.Shape();swordShape.moveTo(-.08,-.72);swordShape.lineTo(.08,-.72);swordShape.lineTo(.22,.72);swordShape.lineTo(0,1.24);swordShape.lineTo(-.22,.72);swordShape.closePath();
+  const swordBlade=new THREE.ExtrudeGeometry(swordShape,{depth:.1,bevelEnabled:true,bevelSegments:3,bevelSize:.035,bevelThickness:.025,steps:1});swordBlade.translate(0,0,-.05);
+  part(swordBlade,trim,[0,.15,0],null,null,sword);
+  part(new THREE.BoxGeometry(.64,.12,.18),dark,[0,-.55,0],null,null,sword);
+  for(let i=0;i<5;i++)part(new THREE.SphereGeometry(.035,8,6),glow,[0,-.42+i*.34,-.075],null,null,sword);
   part(new THREE.ConeGeometry(.12,.5,4),glow,[0,1.28,0],[1,1,1],[Math.PI,0,0],sword);
  }
  if(type===4){
