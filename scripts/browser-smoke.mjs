@@ -119,6 +119,41 @@ try {
   console.log('REVIEW: visible fallback meshes on scanned enemy = ' + reviewMeshes.length + ' ' + reviewMeshes.slice(0, 6).join(','));
   if (reviewMeshes.length) throw new Error('Procedural fallback body is still visible on a scanned enemy: ' + reviewMeshes.slice(0, 12).join(','));
   await page.screenshot({ path: 'artifacts/desktop-enemy-idle.png', timeout: 60000 });
+  // Instantiate each non-Hulk boss in the actual PC runtime. This guards the
+  // production spawn path: bespoke armor, chest reactor and helmet optics
+  // must be attached to the live rig, not merely exist as unused code.
+  const bossArtReview = await page.evaluate(() => {
+    const { game } = window.__NEON_STREETS_TEST__;
+    const results = [];
+    for (let type = 1; type <= 5; type++) {
+      game.spawnBossType(type);
+      const boss = game.enemies.find(enemy => enemy.boss && enemy.bossType === type && !enemy.dead);
+      if (!boss) throw new Error('Boss spawn failed for type ' + type);
+      const root = boss.model.root;
+      let meshes = 0;
+      root.traverse(object => { if (object.isMesh) meshes++; });
+      results.push({
+        type,
+        visual: boss.model.bossVisual,
+        reactor: !!root.userData.bossReactor,
+        optics: root.userData.bossOptics?.length || 0,
+        meshes
+      });
+      game.scene.remove(root);
+      game.enemies = game.enemies.filter(enemy => enemy !== boss);
+      game.bossActive = false;
+    }
+    return results;
+  });
+  console.log('BOSS ART: ' + JSON.stringify(bossArtReview));
+  if (bossArtReview.some(item => !item.reactor || item.meshes < 100)) {
+    throw new Error('A live boss rig is missing its bespoke armor/reactor assembly: ' + JSON.stringify(bossArtReview));
+  }
+  for (const type of [1, 3, 5]) {
+    if ((bossArtReview.find(item => item.type === type)?.optics || 0) < 2) {
+      throw new Error('Boss helmet optics missing for type ' + type + ': ' + JSON.stringify(bossArtReview));
+    }
+  }
   const perf = await page.evaluate(() => {
     const { game, world } = window.__NEON_STREETS_TEST__;
     return { frame: game.getFrameStats(), render: world.getRenderStats(), scan: { asset: !!game.realisticAsset, kind: game.realisticAssetKind || null } };
