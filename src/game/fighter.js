@@ -1574,7 +1574,7 @@ export class FighterGame{
   const addBossEdgeResponse=(material,layer)=>{
    material.onBeforeCompile=shader=>{
     shader.uniforms.nsBossEdgeColor={value:edgeColor};
-    shader.fragmentShader='uniform vec3 nsBossEdgeColor;\\n'+shader.fragmentShader;
+    shader.fragmentShader='uniform vec3 nsBossEdgeColor;\n'+shader.fragmentShader;
     shader.fragmentShader=shader.fragmentShader.replace('#include <emissivemap_fragment>',`#include <emissivemap_fragment>
      float nsBossGrazing=1.0-abs(dot(normalize(vViewPosition),normalize(normal)));
      float nsBossEdge=smoothstep(.2,.82,nsBossGrazing);
